@@ -2,9 +2,16 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ei="https://github.com/josueclement/Enigma.Icons"
              xmlns:controls="using:Enigma.GitClient.Desktop.Controls"
+             xmlns:panels="using:Enigma.GitClient.Desktop.Views.Panels"
              xmlns:vm="using:Enigma.GitClient.Desktop.ViewModels.Panels"
              x:Class="Enigma.GitClient.Desktop.Views.Panels.ChangedFilesPanelView"
              x:DataType="vm:ChangedFilesPanelViewModel">
+
+  <UserControl.Styles>
+    <Style Selector="TextBlock#HeaderSummary.titled">
+      <Setter Property="Margin" Value="8,0,0,0" />
+    </Style>
+  </UserControl.Styles>
 
   <UserControl.Resources>
     <!-- One template, used by both shapes: the list and the tree must never disagree about what a
@@ -158,22 +165,50 @@
 
   <DockPanel>
 
+    <!--
+      The list's one row of tools (FEATURE-8F0A): what the list is and its summary, then its filter, its
+      folders, its shape and whatever the host adds (Tools) — the working tree's stage and discard
+      buttons — so the list loses a single row of its height to them. The buttons keep their size; on
+      a narrow panel the words give way, the summary first, and the tooltip says them in full.
+    -->
     <Border DockPanel.Dock="Top"
+            Name="Header"
             BorderBrush="{DynamicResource EnigmaBorderSubtleBrush}"
             BorderThickness="0,0,0,1"
-            Padding="10,6">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-        <TextBlock Grid.Column="0"
-                   Text="{Binding Summary}"
+            Padding="10,4">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+        <!-- A DockPanel rather than two Auto columns: it hands the title only the width there is, so
+             the title trims instead of pushing the buttons out of the panel. -->
+        <DockPanel Grid.Column="0"
+                   Name="HeaderLabel"
                    VerticalAlignment="Center"
-                   Classes="fieldlabel" />
+                   Background="Transparent"
+                   ToolTip.Tip="{Binding HeaderTip}">
+          <TextBlock DockPanel.Dock="Left"
+                     Name="HeaderTitle"
+                     Text="{Binding Title}"
+                     IsVisible="{Binding Title, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                     VerticalAlignment="Center"
+                     FontSize="12"
+                     FontWeight="SemiBold"
+                     TextTrimming="CharacterEllipsis"
+                     Foreground="{DynamicResource EnigmaForegroundSecondaryBrush}" />
+          <!-- The gap after the title is the summary's, so a summary with no room left costs the
+               title nothing. -->
+          <TextBlock Name="HeaderSummary"
+                     Text="{Binding Summary}"
+                     VerticalAlignment="Center"
+                     TextTrimming="CharacterEllipsis"
+                     Classes="fieldlabel"
+                     Classes.titled="{Binding Title, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        </DockPanel>
 
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2">
           <!-- The filter box is shown on demand, so the list keeps its height (FEATURE-8F0A). Putting
                it away clears the filter; opening it puts the caret in it (the code-behind). -->
           <ToggleButton Name="ToggleFilter"
                         Classes="segment"
-                        Margin="0,0,4,0"
+                        Margin="0,0,2,0"
                         IsChecked="{Binding IsFilterOpen, Mode=TwoWay}"
                         ToolTip.Tip="Filter the files"
                         AutomationProperties.Name="Show or hide the file filter">
@@ -198,7 +233,7 @@
             <ei:Icon Kind="CaretDoubleUp" Classes="toolbar" />
           </Button>
           <Border Width="1"
-                  Margin="4,2"
+                  Margin="3,2"
                   IsVisible="{Binding IsTreeMode}"
                   Background="{DynamicResource EnigmaBorderSubtleBrush}" />
 
@@ -216,6 +251,15 @@
                         AutomationProperties.Name="Show the files as a tree">
             <ei:Icon Kind="TreeStructure" Classes="toolbar" />
           </ToggleButton>
+
+          <!-- The host's own buttons, set apart from the list's. -->
+          <Border Width="1"
+                  Margin="3,2"
+                  IsVisible="{Binding $parent[panels:ChangedFilesPanelView].Tools, Converter={x:Static ObjectConverters.IsNotNull}}"
+                  Background="{DynamicResource EnigmaBorderSubtleBrush}" />
+          <ContentControl Name="HeaderTools"
+                          Content="{Binding $parent[panels:ChangedFilesPanelView].Tools}"
+                          IsVisible="{Binding $parent[panels:ChangedFilesPanelView].Tools, Converter={x:Static ObjectConverters.IsNotNull}}" />
         </StackPanel>
       </Grid>
     </Border>

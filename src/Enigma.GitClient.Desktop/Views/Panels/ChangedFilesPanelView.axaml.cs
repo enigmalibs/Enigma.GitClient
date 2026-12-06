@@ -15,6 +15,12 @@ namespace Enigma.GitClient.Desktop.Views.Panels;
 /// </summary>
 public partial class ChangedFilesPanelView : UserControl
 {
+    /// <summary>
+    /// Defines the <see cref="Tools"/> property.
+    /// </summary>
+    public static readonly StyledProperty<object?> ToolsProperty =
+        AvaloniaProperty.Register<ChangedFilesPanelView, object?>(nameof(Tools));
+
     // A plain press on the line that is already selected, which lets go of it when it is released on
     // the same line without having become a drag.
     private PendingToggle? _toggle;
@@ -47,6 +53,21 @@ public partial class ChangedFilesPanelView : UserControl
         // The filter box is the reader's to open: the click that opens it means to type in it.
         ToggleFilter.Click += (_, _) => OnFilterToggled();
         FilterBox.AddHandler(KeyDownEvent, OnFilterKeyDown, RoutingStrategies.Tunnel);
+    }
+
+    /// <summary>
+    /// Gets or sets what the host page adds at the right end of the header's row — the working tree's
+    /// stage, unstage and discard buttons — or <see langword="null"/> for nothing.
+    /// </summary>
+    /// <remarks>
+    /// On the list's own row rather than on a bar of the host's above it, so the list loses one row of
+    /// its height to its buttons and not two (FEATURE-8F0A). The content keeps the data context it is
+    /// given: the host sets the one its buttons bind to.
+    /// </remarks>
+    public object? Tools
+    {
+        get => GetValue(ToolsProperty);
+        set => SetValue(ToolsProperty, value);
     }
 
     /// <summary>

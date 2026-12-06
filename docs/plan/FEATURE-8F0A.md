@@ -80,7 +80,7 @@ Three improvements to the history page:
 
 ## PHASE02 — One toolbar row per file list
 
-**Status:** TODO
+**Status:** DONE
 **Branch:** `feature/feature-8f0a-phase02-one-toolbar-row`
 
 ### Steps
