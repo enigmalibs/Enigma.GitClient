@@ -459,6 +459,12 @@ completion records live in `docs/done/<ID>.md`.
 | - PHASE27        | [Medium] SOLID-02 Profiles page split    | DONE      | (in CODE-REVIEW-6E56.md)      |
 | - PHASE28        | [Medium] SOLID-02 Operation reporter     | DONE      | (in CODE-REVIEW-6E56.md)      |
 | FEATURE-A173     | Release 6.20.0                           | DONE      | docs/plan/FEATURE-A173.md     |
+| FEATURE-8F0A     | Right panel and history date polish      | TODO      | docs/plan/FEATURE-8F0A.md     |
+| - PHASE01        | Filter files behind a toggle             | TODO      | (in FEATURE-8F0A.md)          |
+| - PHASE02        | One toolbar row per file list            | TODO      | (in FEATURE-8F0A.md)          |
+| - PHASE03        | Commit date in the details header        | TODO      | (in FEATURE-8F0A.md)          |
+| - PHASE04        | Exact date on a hovered line             | TODO      | (in FEATURE-8F0A.md)          |
+| BUG-1DD7         | Uncommitted line after external commit   | TODO      | docs/plan/BUG-1DD7.md         |
 
 > `BUG-6EAA` abandoned at the user's request: out of the run's scope. Its unverified work (a Windows retry in
 > `AtomicFile`, Windows-safe App test cleanup) is on the unmerged branch `bugfix/bug-6eaa-windows-test-suite`.
