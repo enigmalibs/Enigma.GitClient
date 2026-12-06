@@ -598,6 +598,18 @@
             </ListBox.ItemsPanel>
 
             <ListBox.Styles>
+              <!-- The line under the pointer shows its date and time instead of its age (FEATURE-8F0A).
+                   Set by styles alone, never locally, or the local value would outrank them. -->
+              <Style Selector="TextBlock.rowhoverdate">
+                <Setter Property="IsVisible" Value="False" />
+              </Style>
+              <Style Selector="ListBoxItem:pointerover TextBlock.rowdate">
+                <Setter Property="IsVisible" Value="False" />
+              </Style>
+              <Style Selector="ListBoxItem:pointerover TextBlock.rowhoverdate">
+                <Setter Property="IsVisible" Value="True" />
+              </Style>
+
               <Style Selector="ListBoxItem">
                 <Setter Property="Padding" Value="0" />
                 <!-- The row's own Grid carries the height, which is a preference — or more, on a line
@@ -978,16 +990,28 @@
                                Classes="dim" />
                   </StackPanel>
 
+                  <!-- The age, and in its place while the pointer is over the line the date and time
+                       (FEATURE-8F0A): the two share the cell, and the list's styles show one or the
+                       other. -->
                   <Panel Grid.Column="4"
+                         Name="DateCell"
                          Height="{Binding $parent[ListBox].((vm:HistoryPageViewModel)DataContext).RowHeight}"
-                         VerticalAlignment="Top">
+                         VerticalAlignment="Top"
+                         ToolTip.Tip="{Binding DateTooltip}">
                     <TextBlock Width="{Binding $parent[ListBox].((vm:HistoryPageViewModel)DataContext).Columns.DateWidth}"
+                               Name="RowDate"
                                Text="{Binding DateText}"
                                VerticalAlignment="Center"
                                FontSize="12"
                                TextTrimming="CharacterEllipsis"
-                               ToolTip.Tip="{Binding DateTooltip}"
-                               Classes="dim" />
+                               Classes="dim rowdate" />
+                    <TextBlock Width="{Binding $parent[ListBox].((vm:HistoryPageViewModel)DataContext).Columns.DateWidth}"
+                               Name="RowHoverDate"
+                               Text="{Binding HoverDateText}"
+                               VerticalAlignment="Center"
+                               FontSize="12"
+                               TextTrimming="CharacterEllipsis"
+                               Classes="dim rowhoverdate" />
                   </Panel>
 
                   <Panel Grid.Column="5"

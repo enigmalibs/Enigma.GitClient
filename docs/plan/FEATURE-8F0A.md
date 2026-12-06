@@ -1,6 +1,6 @@
 # FEATURE-8F0A — Right panel and history date polish
 
-**Status:** IN PROGRESS
+**Status:** DONE
 **Type:** FEATURE
 **Branch:** one per phase, see below
 **Run:** feature/2026-12-06-right-panel-and-history
@@ -132,7 +132,7 @@ Three improvements to the history page:
 
 ## PHASE04 — Exact date on a hovered line
 
-**Status:** TODO
+**Status:** DONE
 **Branch:** `feature/feature-8f0a-phase04-hover-date`
 
 ### Steps

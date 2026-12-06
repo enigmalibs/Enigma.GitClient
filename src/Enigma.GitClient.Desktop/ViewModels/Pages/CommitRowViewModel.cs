@@ -814,6 +814,21 @@ public sealed class CommitRowViewModel : ViewModelBase
     public string DateTooltip => ShowsAbsoluteDate ? RelativeDate : AbsoluteDate;
 
     /// <summary>
+    /// Gets the date the row shows while the pointer is over it: the date and time itself, short
+    /// enough for the date column, in place of the age (FEATURE-8F0A). In absolute mode the row
+    /// already shows the date, and goes on showing it.
+    /// </summary>
+    /// <remarks>
+    /// Formatted the first time it is asked for and kept: only the rows the list realises ask, and a
+    /// history of a hundred thousand lines need not format a hundred thousand dates it never shows.
+    /// Empty for the uncommitted-changes row.
+    /// </remarks>
+    public string HoverDateText
+        => ShowsAbsoluteDate
+            ? AbsoluteDate
+            : field ??= Commit is { } commit ? RelativeTime.FormatCompact(commit.Author.When) : string.Empty;
+
+    /// <summary>
     /// Measures the commit's age again, from a later moment than the row was built at.
     /// </summary>
     /// <param name="now">The moment to measure from.</param>
