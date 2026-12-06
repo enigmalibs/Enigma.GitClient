@@ -398,7 +398,8 @@
 
         <DockPanel>
           <!-- Which line this is, its details, and the way out — on one line, as the diff view's
-               header has them. -->
+               header has them; for a commit, its date and time under its subject (FEATURE-8F0A):
+               the author's date, the one the history's date column shows, with its age as the tip. -->
           <Border DockPanel.Dock="Top"
                   Name="DetailsHeader"
                   Background="{DynamicResource EnigmaSurfaceBrush}"
@@ -406,15 +407,22 @@
                   BorderThickness="0,0,0,1"
                   Padding="12,8">
             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
-              <TextBlock Grid.Column="0"
-                         Name="DetailsSubject"
-                         Text="{Binding DetailsRow.Subject}"
-                         ToolTip.Tip="{Binding DetailsRow.Subject}"
-                         VerticalAlignment="Center"
-                         FontSize="14"
-                         FontWeight="SemiBold"
-                         TextTrimming="CharacterEllipsis"
-                         Foreground="{DynamicResource EnigmaForegroundBrush}" />
+              <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="1">
+                <TextBlock Name="DetailsSubject"
+                           Text="{Binding DetailsRow.Subject}"
+                           ToolTip.Tip="{Binding DetailsRow.Subject}"
+                           FontSize="14"
+                           FontWeight="SemiBold"
+                           TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource EnigmaForegroundBrush}" />
+                <TextBlock Name="DetailsDate"
+                           Text="{Binding DetailsRow.AbsoluteDate}"
+                           ToolTip.Tip="{Binding DetailsRow.RelativeDate}"
+                           IsVisible="{Binding HasDetailsCommit}"
+                           FontSize="12"
+                           TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource EnigmaForegroundSecondaryBrush}" />
+              </StackPanel>
 
               <Button Grid.Column="1"
                       Name="DetailsCommitDetails"

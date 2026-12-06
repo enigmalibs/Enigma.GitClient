@@ -112,7 +112,7 @@ Three improvements to the history page:
 
 ## PHASE03 — Commit date in the details header
 
-**Status:** TODO
+**Status:** DONE
 **Branch:** `feature/feature-8f0a-phase03-details-date`
 
 ### Steps
