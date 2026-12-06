@@ -169,6 +169,17 @@
                    Classes="fieldlabel" />
 
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2">
+          <!-- The filter box is shown on demand, so the list keeps its height (FEATURE-8F0A). Putting
+               it away clears the filter; opening it puts the caret in it (the code-behind). -->
+          <ToggleButton Name="ToggleFilter"
+                        Classes="segment"
+                        Margin="0,0,4,0"
+                        IsChecked="{Binding IsFilterOpen, Mode=TwoWay}"
+                        ToolTip.Tip="Filter the files"
+                        AutomationProperties.Name="Show or hide the file filter">
+            <ei:Icon Kind="FunnelSimple" Classes="toolbar" />
+          </ToggleButton>
+
           <!-- The tree's own: a list has no folders to open or close. -->
           <Button Name="ExpandAll"
                   Classes="toolbar"
@@ -209,8 +220,14 @@
       </Grid>
     </Border>
 
-    <Border DockPanel.Dock="Top" Padding="10,6,10,4">
-      <TextBox Text="{Binding SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+    <!-- Escape in the box clears it, then puts it away; the page leaves it the key (the code-behind). -->
+    <Border DockPanel.Dock="Top"
+            Name="FilterRow"
+            Padding="10,6,10,4"
+            IsVisible="{Binding IsFilterOpen}">
+      <TextBox Name="FilterBox"
+               Classes="filefilter"
+               Text="{Binding SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                PlaceholderText="Filter files"
                FontSize="12"
                AutomationProperties.Name="Filter the changed files" />

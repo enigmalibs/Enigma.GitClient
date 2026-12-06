@@ -11,6 +11,7 @@ using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Input;
 using Enigma.GitClient.Desktop.Controls;
 using Enigma.GitClient.Desktop.ViewModels.Pages;
+using Enigma.GitClient.Desktop.Views.Panels;
 using Enigma.Icons.Phosphor;
 
 namespace Enigma.GitClient.Desktop.Views.Pages;
@@ -376,6 +377,13 @@ public partial class HistoryPageView : UserControl
         {
             StopDragging();
             e.Handled = true;
+            return;
+        }
+
+        // A file list's filter box answers Escape itself — its text, then the box (FEATURE-8F0A) — so
+        // it reaches the box rather than leaving the diffs from under it.
+        if (ChangedFilesPanelView.IsInFilterBox(e.Source))
+        {
             return;
         }
 

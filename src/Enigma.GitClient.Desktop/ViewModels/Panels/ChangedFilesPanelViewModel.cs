@@ -544,6 +544,25 @@ public sealed class ChangedFilesPanelViewModel : ViewModelBase, IDisposable
     public bool IsTreeMode => ViewMode == ChangedFilesViewMode.Tree;
 
     /// <summary>
+    /// Gets or sets a value indicating whether the filter box is on screen, which it is only when the
+    /// reader asks for it: a box always there takes a row of the list's height (FEATURE-8F0A).
+    /// </summary>
+    /// <remarks>
+    /// Closing it clears the filter: a box nobody sees must not go on hiding files from them.
+    /// </remarks>
+    public bool IsFilterOpen
+    {
+        get;
+        set
+        {
+            if (SetProperty(ref field, value) && !value)
+            {
+                SearchText = string.Empty;
+            }
+        }
+    }
+
+    /// <summary>
     /// Gets or sets a substring the shown paths must contain.
     /// </summary>
     public string SearchText

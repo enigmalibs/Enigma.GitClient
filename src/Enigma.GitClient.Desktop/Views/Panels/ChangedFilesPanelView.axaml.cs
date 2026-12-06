@@ -43,6 +43,84 @@ public partial class ChangedFilesPanelView : UserControl
         AddHandler(PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel);
         AddHandler(PointerMovedEvent, OnPointerMoved, RoutingStrategies.Tunnel);
         AddHandler(PointerReleasedEvent, OnPointerReleased, RoutingStrategies.Tunnel);
+
+        // The filter box is the reader's to open: the click that opens it means to type in it.
+        ToggleFilter.Click += (_, _) => OnFilterToggled();
+        FilterBox.AddHandler(KeyDownEvent, OnFilterKeyDown, RoutingStrategies.Tunnel);
+    }
+
+    /// <summary>
+    /// The style class the filter box carries, by which the page knows a key is the box's own.
+    /// </summary>
+    public const string FilterBoxClass = "filefilter";
+
+    /// <summary>
+    /// Says whether a key event comes from a file list's filter box, which answers Escape itself.
+    /// </summary>
+    /// <param name="source">The event's source: the element with the focus.</param>
+    /// <returns><see langword="true"/> when the source is in a filter box.</returns>
+    /// <remarks>
+    /// The page handles Escape while tunnelling — it leaves the diffs on it — so it sees the key before
+    /// the box does, and has to leave it to the box: each Escape backs out of one thing, the filter's
+    /// text, then the box, and only then the diffs.
+    /// </remarks>
+    public static bool IsInFilterBox(object? source)
+        => source is Visual visual
+            && visual.GetSelfAndVisualAncestors().OfType<TextBox>().Any(box => box.Classes.Contains(FilterBoxClass));
+
+    // ---------------------------------------------------------------- the filter
+
+    /// <summary>
+    /// Puts the caret in the filter box when the toggle has just opened it.
+    /// </summary>
+    /// <remarks>
+    /// Posted: the box is shown by the layout pass after the toggle's click, and a hidden box takes no
+    /// focus.
+    /// </remarks>
+    private void OnFilterToggled()
+    {
+        if (ToggleFilter.IsChecked != true)
+        {
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (FilterRow.IsVisible)
+            {
+                FilterBox.Focus(NavigationMethod.Tab);
+                FilterBox.SelectAll();
+            }
+        });
+    }
+
+    /// <summary>
+    /// Clears the filter on Escape, and puts the box away when there was nothing left to clear.
+    /// </summary>
+    /// <param name="sender">The box.</param>
+    /// <param name="e">The key.</param>
+    /// <remarks>
+    /// Put away from inside, the box would leave the focus on nothing: it goes to the toggle, where the
+    /// next Escape is the page's again.
+    /// </remarks>
+    private void OnFilterKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape || DataContext is not ChangedFilesPanelViewModel panel)
+        {
+            return;
+        }
+
+        if (panel.SearchText.Length > 0)
+        {
+            panel.SearchText = string.Empty;
+        }
+        else
+        {
+            panel.IsFilterOpen = false;
+            ToggleFilter.Focus(NavigationMethod.Tab);
+        }
+
+        e.Handled = true;
     }
 
     // ---------------------------------------------------------------- the lines are toggles

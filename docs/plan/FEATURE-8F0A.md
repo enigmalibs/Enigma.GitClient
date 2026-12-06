@@ -1,6 +1,6 @@
 # FEATURE-8F0A — Right panel and history date polish
 
-**Status:** TODO
+**Status:** IN PROGRESS
 **Type:** FEATURE
 **Branch:** one per phase, see below
 **Run:** feature/2026-12-06-right-panel-and-history
@@ -48,7 +48,7 @@ Three improvements to the history page:
 
 ## PHASE01 — Filter files behind a toggle
 
-**Status:** TODO
+**Status:** DONE
 **Branch:** `feature/feature-8f0a-phase01-filter-toggle`
 
 ### Steps
