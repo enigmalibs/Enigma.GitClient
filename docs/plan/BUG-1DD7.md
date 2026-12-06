@@ -1,6 +1,6 @@
 # BUG-1DD7 — Uncommitted line after external commit
 
-**Status:** TODO
+**Status:** DONE
 **Type:** BUG
 **Branch:** `bugfix/bug-1dd7-external-commit`
 **Run:** feature/2026-12-06-right-panel-and-history

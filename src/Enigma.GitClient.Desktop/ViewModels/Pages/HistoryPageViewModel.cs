@@ -68,6 +68,11 @@ public sealed class HistoryPageViewModel : PageViewModelBase, IHistoryRowHost, I
     private bool _hasMore;
     private bool _refreshPending;
 
+    // Whether the diffs have shown a file of the working tree since they opened. Until they have, a
+    // diff with no file picked is one waiting for its first file ("Show what it changed", before the
+    // files are read), not one whose file has gone (BUG-1DD7).
+    private bool _workingTreeFileShown;
+
     // Set while the working tree is being read after a change on disk, and when another change asks
     // for a reading in the meantime: that one runs once, after.
     private bool _readingWorkingTree;
@@ -408,6 +413,8 @@ public sealed class HistoryPageViewModel : PageViewModelBase, IHistoryRowHost, I
         {
             if (SetProperty(ref field, value))
             {
+                _workingTreeFileShown = false;
+
                 OnPropertyChanged(nameof(IsDetailsPanelOpen));
                 OnPropertyChanged(nameof(HasDetailsCommit));
                 OnPropertyChanged(nameof(IsWorkingTreeShown));
@@ -541,6 +548,7 @@ public sealed class HistoryPageViewModel : PageViewModelBase, IHistoryRowHost, I
             }
             else
             {
+                _workingTreeFileShown = false;
                 Files.SelectedNode = null;
                 WorkingTree.ClearSelection();
             }
@@ -1017,6 +1025,14 @@ public sealed class HistoryPageViewModel : PageViewModelBase, IHistoryRowHost, I
 
         bool dirty = await HasUncommittedWorkAsync(repository, readPanel: !workingTreeRead, RepositoryContext.RepositoryLifetime)
             .ConfigureAwait(true);
+
+        // Another tool committed, discarded or stashed the file on screen (BUG-1DD7): the diffs are
+        // put away first, so the redraw below runs now instead of waiting for them to close.
+        if (PutAwayADiffOfNothing(dirty))
+        {
+            return;
+        }
+
         bool showsUncommitted = Rows.Count > 0 && Rows[0].IsUncommitted;
 
         if (!moved && dirty == showsUncommitted)
@@ -1106,6 +1122,12 @@ public sealed class HistoryPageViewModel : PageViewModelBase, IHistoryRowHost, I
         // A load under way reads the working tree with its first page; and a line still to come, or
         // already gone, is the next reload's.
         if (IsBusy || !ReferenceEquals(repository, RepositoryContext.Repository))
+        {
+            return;
+        }
+
+        // As the in-place refresh does: a diff whose file has gone is put away first (BUG-1DD7).
+        if (PutAwayADiffOfNothing(dirty))
         {
             return;
         }
@@ -2000,6 +2022,7 @@ public sealed class HistoryPageViewModel : PageViewModelBase, IHistoryRowHost, I
             : Diff.ShowAsync(repository, change.Target, change.File);
 
         IsDiffViewOpen = true;
+        _workingTreeFileShown = true;
     }
 
     /// <summary>
@@ -2014,13 +2037,47 @@ public sealed class HistoryPageViewModel : PageViewModelBase, IHistoryRowHost, I
     /// </remarks>
     private void OnWorkingTreeChanged(WorkingTreeChangedEventArgs e)
     {
-        if (IsDiffViewOpen && IsWorkingTreeShown && WorkingTree.SelectedChange is null)
-        {
-            IsDiffViewOpen = false;
-        }
+        PutAwayADiffOfNothing();
 
         // The panel has just read the tree, which is what it raised this after.
         RefreshInPlaceAsync(referencesMoved: e.Committed, workingTreeRead: true).Forget();
+    }
+
+    /// <summary>
+    /// Puts the diffs away when they show the working tree and the file they showed has left both of
+    /// its lists — committed, discarded or stashed, by this application or by another tool — so the
+    /// graph comes back rather than an empty diff over an empty panel (BUG-1DD7).
+    /// </summary>
+    /// <param name="dirty">
+    /// Whether there is uncommitted work, as the caller has just read it, for the redraw this may
+    /// start; <see langword="null"/> when the caller has not read it.
+    /// </param>
+    /// <returns>
+    /// <see langword="true"/> when the diffs were put away and the redraw that was waiting for them has
+    /// started, which leaves the caller nothing to redraw.
+    /// </returns>
+    /// <remarks>
+    /// A diff still waiting for its first file has shown nothing yet, and is left open. Once the diffs
+    /// are away, a reload that no longer finds the uncommitted line takes the selection and the panel
+    /// with it: the history is shown with no line selected.
+    /// </remarks>
+    private bool PutAwayADiffOfNothing(bool? dirty = null)
+    {
+        if (!IsDiffViewOpen || !IsWorkingTreeShown || WorkingTree.SelectedChange is not null || !_workingTreeFileShown)
+        {
+            return false;
+        }
+
+        bool redrawing = _refreshPending;
+
+        if (redrawing)
+        {
+            _uncommittedJustRead = dirty;
+        }
+
+        IsDiffViewOpen = false;
+
+        return redrawing;
     }
 
     /// <summary>

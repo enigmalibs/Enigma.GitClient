@@ -464,7 +464,7 @@ completion records live in `docs/done/<ID>.md`.
 | - PHASE02        | One toolbar row per file list            | DONE      | (in FEATURE-8F0A.md)          |
 | - PHASE03        | Commit date in the details header        | DONE      | (in FEATURE-8F0A.md)          |
 | - PHASE04        | Exact date on a hovered line             | DONE      | (in FEATURE-8F0A.md)          |
-| BUG-1DD7         | Uncommitted line after external commit   | TODO      | docs/plan/BUG-1DD7.md         |
+| BUG-1DD7         | Uncommitted line after external commit   | DONE      | docs/plan/BUG-1DD7.md         |
 
 > `BUG-6EAA` abandoned at the user's request: out of the run's scope. Its unverified work (a Windows retry in
 > `AtomicFile`, Windows-safe App test cleanup) is on the unmerged branch `bugfix/bug-6eaa-windows-test-suite`.
