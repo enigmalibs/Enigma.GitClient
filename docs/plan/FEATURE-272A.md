@@ -98,7 +98,7 @@ panel's **top-right close button** leaves it.
 
 ## PHASE02 — F11 toggles, Escape leaves
 
-**Status:** TODO
+**Status:** DONE
 **Branch:** `feature/feature-272a-phase02-fullscreen-keys`
 
 ### Steps

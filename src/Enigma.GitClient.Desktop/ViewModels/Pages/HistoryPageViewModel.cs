@@ -526,7 +526,7 @@ public sealed class HistoryPageViewModel : PageViewModelBase, IHistoryRowHost, I
     public RelayCommand CloseDetailsPanelCommand { get; }
 
     /// <summary>Gets what the details panel's close button says it does, which follows the mode.</summary>
-    public string CloseDetailsPanelTip => IsFullscreen ? "Leave fullscreen" : "Close the panel";
+    public string CloseDetailsPanelTip => IsFullscreen ? "Leave fullscreen (Esc)" : "Close the panel";
 
     /// <summary>Gets the details panel's close button's name for assistive technology.</summary>
     public string CloseDetailsPanelName => IsFullscreen ? "Leave fullscreen" : "Close the details panel";
@@ -580,7 +580,7 @@ public sealed class HistoryPageViewModel : PageViewModelBase, IHistoryRowHost, I
     public bool IsDiffAreaShown => IsDiffViewOpen || IsFullscreen;
 
     /// <summary>Gets what the fullscreen toggle says it does, which follows the mode.</summary>
-    public string FullscreenTip => IsFullscreen ? "Leave fullscreen" : "Show the diff and the panel in fullscreen";
+    public string FullscreenTip => IsFullscreen ? "Leave fullscreen (F11)" : "Show the diff and the panel in fullscreen (F11)";
 
     /// <summary>
     /// Gets the command that turns fullscreen on and off: while a line is selected, and to leave it.

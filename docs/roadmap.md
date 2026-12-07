@@ -467,7 +467,7 @@ completion records live in `docs/done/<ID>.md`.
 | BUG-1DD7         | Uncommitted line after external commit   | DONE        | docs/plan/BUG-1DD7.md         |
 | FEATURE-272A     | Near-fullscreen diffs and panel          | IN PROGRESS | docs/plan/FEATURE-272A.md     |
 | - PHASE01        | Fullscreen mode on the history page      | DONE        | (in FEATURE-272A.md)          |
-| - PHASE02        | F11 toggles, Escape leaves               | TODO        | (in FEATURE-272A.md)          |
+| - PHASE02        | F11 toggles, Escape leaves               | DONE        | (in FEATURE-272A.md)          |
 | - PHASE03        | The window's chrome steps aside          | TODO        | (in FEATURE-272A.md)          |
 
 > `BUG-6EAA` abandoned at the user's request: out of the run's scope. Its unverified work (a Windows retry in

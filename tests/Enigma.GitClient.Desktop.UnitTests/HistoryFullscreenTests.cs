@@ -9,6 +9,8 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Enigma.Avalonia.Desktop.Controls.ContentDialog;
 using Enigma.GitClient.Core.Repositories;
 using Enigma.GitClient.Desktop.Controls;
 using Enigma.GitClient.Desktop.Services;
@@ -21,8 +23,8 @@ namespace Enigma.GitClient.Desktop.UnitTests;
 
 /// <summary>
 /// The diffs and the details panel in fullscreen: the page's bars step aside, the diff area covers the
-/// graph — the diff, or an invitation to pick a file — and the panel's close button leaves it
-/// (FEATURE-272A).
+/// graph — the diff, or an invitation to pick a file — and the panel's close button leaves it; F11
+/// turns it on and off, Escape leaves it, and the focus stays in the page (FEATURE-272A).
 /// </summary>
 [Collection(HeadlessCollection.Name)]
 public sealed class HistoryFullscreenTests
@@ -71,7 +73,7 @@ public sealed class HistoryFullscreenTests
             Assert.True(model.IsDiffViewOpen);
             Assert.True(model.IsDiffAreaShown);
             Assert.NotNull(model.Files.SelectedFile);
-            Assert.Equal("Leave fullscreen", model.CloseDetailsPanelTip);
+            Assert.Equal("Leave fullscreen (Esc)", model.CloseDetailsPanelTip);
             Assert.Equal("Leave fullscreen", model.CloseDetailsPanelName);
 
             // The way out of fullscreen, and nothing more: the line and its diff stay.
@@ -186,13 +188,13 @@ public sealed class HistoryFullscreenTests
                 ToggleButton toggle = view.FindControl<ToggleButton>("ToggleFullscreen")!;
 
                 Assert.True(search.IsVisible);
-                Assert.Equal("Show the diff and the panel in fullscreen", ToolTip.GetTip(toggle));
+                Assert.Equal("Show the diff and the panel in fullscreen (F11)", ToolTip.GetTip(toggle));
 
                 Click(window, Centre(toggle, window));
 
                 Assert.True(model.IsFullscreen);
                 Assert.True(toggle.IsChecked);
-                Assert.Equal("Leave fullscreen", ToolTip.GetTip(toggle));
+                Assert.Equal("Leave fullscreen (F11)", ToolTip.GetTip(toggle));
                 Assert.False(bar.IsVisible);
                 Assert.False(search.IsVisible);
                 Assert.True(diff.IsEffectivelyVisible);
@@ -298,7 +300,7 @@ public sealed class HistoryFullscreenTests
                 model.IsFullscreen = true;
                 Settle(window);
 
-                Assert.Equal("Leave fullscreen", ToolTip.GetTip(close));
+                Assert.Equal("Leave fullscreen (Esc)", ToolTip.GetTip(close));
                 Assert.Equal("Leave fullscreen", AutomationProperties.GetName(close));
             }
             finally
@@ -308,7 +310,321 @@ public sealed class HistoryFullscreenTests
         });
     }
 
+    // ---------------------------------------------------------------- the keys
+
+    [Fact]
+    public void F11_TurnsFullscreenOnAndOff_ForACommit()
+    {
+        _fixture.RunAsync(async () =>
+        {
+            using TestServices services = TestServices.Build(useRealRefReader: true);
+            HistoryPageViewModel model = await OpenAsync(services, dirty: false);
+            (Window window, _) = Show(model);
+
+            try
+            {
+                await SelectCommitAsync(model);
+                Settle(window);
+
+                // Straight to the key, the focus wherever the window left it.
+                Press(window, Key.F11, PhysicalKey.F11);
+
+                Assert.True(model.IsFullscreen);
+                Assert.True(model.IsDiffViewOpen);
+
+                Press(window, Key.F11, PhysicalKey.F11);
+
+                Assert.False(model.IsFullscreen);
+                Assert.True(model.IsDiffViewOpen);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
+    public void F11_TurnsFullscreenOnAndOff_ForTheWorkingTree()
+    {
+        _fixture.RunAsync(async () =>
+        {
+            using TestServices services = TestServices.Build(useRealRefReader: true);
+            HistoryPageViewModel model = await OpenAsync(services, dirty: true);
+            (Window window, _) = Show(model);
+
+            try
+            {
+                model.SelectedRow = model.Rows.First(row => row.IsUncommitted);
+                await WaitUntilAsync(() => model.WorkingTree.Unstaged.FileCount == 1);
+                Settle(window);
+
+                Press(window, Key.F11, PhysicalKey.F11);
+
+                Assert.True(model.IsFullscreen);
+                Assert.True(model.IsWorkingTreeShown);
+
+                Press(window, Key.F11, PhysicalKey.F11);
+
+                Assert.False(model.IsFullscreen);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
+    public void F11_DoesNothing_WithNoLine_OrUnderAnOpenDialog()
+    {
+        _fixture.RunAsync(async () =>
+        {
+            using TestServices services = TestServices.Build(useRealRefReader: true);
+            HistoryPageViewModel model = await OpenAsync(services, dirty: false);
+            HistoryPageView view = new() { DataContext = model };
+
+            // As the window hosts it: the dialog over the page.
+            ContentDialog dialog = new() { Title = "Commit details", CloseButtonText = "Close" };
+            Window window = new() { Content = new Panel { Children = { view, dialog } }, Width = 1200, Height = 900 };
+            window.Show();
+            Settle(window);
+
+            try
+            {
+                Press(window, Key.F11, PhysicalKey.F11);
+
+                Assert.False(model.IsFullscreen);
+
+                await SelectCommitAsync(model);
+                _ = dialog.ShowAsync();
+                Settle(window);
+
+                Press(window, Key.F11, PhysicalKey.F11);
+
+                Assert.False(model.IsFullscreen);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
+    public void Escape_LeavesFullscreen_ThenPutsTheDiffAway()
+    {
+        _fixture.RunAsync(async () =>
+        {
+            using TestServices services = TestServices.Build(useRealRefReader: true);
+            HistoryPageViewModel model = await OpenAsync(services, dirty: false);
+            (Window window, _) = Show(model);
+
+            try
+            {
+                CommitRowViewModel line = await SelectCommitAsync(model);
+                Settle(window);
+
+                Press(window, Key.F11, PhysicalKey.F11);
+                Assert.True(model.IsFullscreen);
+
+                Press(window, Key.Escape, PhysicalKey.Escape);
+
+                Assert.False(model.IsFullscreen);
+                Assert.True(model.IsDiffViewOpen);
+
+                Press(window, Key.Escape, PhysicalKey.Escape);
+
+                Assert.False(model.IsDiffViewOpen);
+                Assert.Same(line, model.SelectedRow);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
+    public void Escape_InAFilterBox_ClearsIt_PutsItAway_ThenLeavesFullscreen()
+    {
+        _fixture.RunAsync(async () =>
+        {
+            using TestServices services = TestServices.Build(useRealRefReader: true);
+            HistoryPageViewModel model = await OpenAsync(services, dirty: false);
+            (Window window, HistoryPageView view) = Show(model);
+
+            try
+            {
+                await SelectCommitAsync(model);
+                Settle(window);
+
+                Press(window, Key.F11, PhysicalKey.F11);
+
+                ToggleButton filter = view.GetVisualDescendants().OfType<ToggleButton>()
+                    .First(candidate => candidate.Name == "ToggleFilter" && candidate.IsEffectivelyVisible);
+                Click(window, Centre(filter, window));
+                model.Files.SearchText = "guide";
+                Settle(window);
+
+                Press(window, Key.Escape, PhysicalKey.Escape);
+
+                Assert.Equal(string.Empty, model.Files.SearchText);
+                Assert.True(model.IsFullscreen);
+
+                Press(window, Key.Escape, PhysicalKey.Escape);
+
+                Assert.False(model.Files.IsFilterOpen);
+                Assert.True(model.IsFullscreen);
+
+                Press(window, Key.Escape, PhysicalKey.Escape);
+
+                Assert.False(model.IsFullscreen);
+                Assert.True(model.IsDiffViewOpen);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
+    public void F11_FromTheBarsItHides_LeavesTheFocusInThePage()
+    {
+        _fixture.RunAsync(async () =>
+        {
+            using TestServices services = TestServices.Build(useRealRefReader: true);
+            HistoryPageViewModel model = await OpenAsync(services, dirty: false);
+            (Window window, HistoryPageView view) = Show(model);
+
+            try
+            {
+                await SelectCommitAsync(model);
+                model.IsSearchBarOpen = true;
+                Settle(window);
+
+                TextBox search = view.FindControl<TextBox>("SearchBox")!;
+                Assert.True(search.IsFocused);
+
+                Press(window, Key.F11, PhysicalKey.F11);
+
+                Assert.True(model.IsFullscreen);
+                Assert.True(FocusIsIn(view, "DiffPage") || FocusIsIn(view, "DetailsPanel"), "the focus was left out of the page");
+
+                // So the next key reaches the page.
+                Press(window, Key.Escape, PhysicalKey.Escape);
+
+                Assert.False(model.IsFullscreen);
+                Assert.True(model.IsSearchBarOpen);
+
+                // The same from a button of the command bar.
+                ToggleButton toggle = view.FindControl<ToggleButton>("ToggleSearchBar")!;
+                toggle.Focus();
+                Settle(window);
+
+                Press(window, Key.F11, PhysicalKey.F11);
+
+                Assert.True(model.IsFullscreen);
+                Assert.True(FocusIsIn(view, "DiffPage") || FocusIsIn(view, "DetailsPanel"), "the focus was left on the hidden bar");
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
+    public void TheDiffClosing_InFullscreen_KeepsTheFocusInThePage()
+    {
+        _fixture.RunAsync(async () =>
+        {
+            using TestServices services = TestServices.Build(useRealRefReader: true);
+            HistoryPageViewModel model = await OpenAsync(services, dirty: false);
+            (Window window, HistoryPageView view) = Show(model);
+
+            try
+            {
+                await SelectCommitAsync(model);
+                Settle(window);
+
+                Press(window, Key.F11, PhysicalKey.F11);
+
+                // A control of the diff itself, which goes with it.
+                Assert.True(view.FindControl<Button>("LeaveDiffView")!.Focus());
+                Settle(window);
+
+                model.IsDiffViewOpen = false;
+                Settle(window);
+
+                Assert.True(FocusIsIn(view, "DiffPage"), "the focus went with the diff");
+
+                Press(window, Key.Escape, PhysicalKey.Escape);
+
+                Assert.False(model.IsFullscreen);
+                Assert.False(view.FindControl<Border>("DiffPage")!.IsVisible);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
+    public void CtrlF_InFullscreen_LeavesTheSearchBarClosed()
+    {
+        _fixture.RunAsync(async () =>
+        {
+            using TestServices services = TestServices.Build(useRealRefReader: true);
+            HistoryPageViewModel model = await OpenAsync(services, dirty: false);
+            (Window window, HistoryPageView view) = Show(model);
+
+            try
+            {
+                await SelectCommitAsync(model);
+                Settle(window);
+
+                Press(window, Key.F11, PhysicalKey.F11);
+                view.FindControl<Border>("DiffPage")!.Focus();
+                Settle(window);
+
+                window.KeyPress(Key.F, RawInputModifiers.Control, PhysicalKey.F, "f");
+                Settle(window);
+
+                Assert.False(model.IsSearchBarOpen);
+
+                // Out of fullscreen, Ctrl+F opens it as it always has.
+                Press(window, Key.Escape, PhysicalKey.Escape);
+                window.KeyPress(Key.F, RawInputModifiers.Control, PhysicalKey.F, "f");
+                Settle(window);
+
+                Assert.True(model.IsSearchBarOpen);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
     // ---------------------------------------------------------------- helpers
+
+    private static void Press(Window window, Key key, PhysicalKey physical)
+    {
+        window.KeyPress(key, RawInputModifiers.None, physical, null);
+        Settle(window);
+    }
+
+    private static bool FocusIsIn(Control page, string name)
+    {
+        Control area = page.FindControl<Control>(name) ?? throw new InvalidOperationException($"No {name}.");
+
+        // A focus left on a hidden control is a focus no key reaches.
+        return TopLevel.GetTopLevel(page)?.FocusManager?.GetFocusedElement() is Visual { IsEffectivelyVisible: true } focused
+            && (ReferenceEquals(focused, area) || area.IsVisualAncestorOf(focused));
+    }
 
     private static async Task<HistoryPageViewModel> OpenAsync(TestServices services, bool dirty)
     {

@@ -26,6 +26,7 @@ public partial class HistoryPageView : UserControl
     private readonly EdgeAutoScroll _edgeScroll;
 
     private HistoryPageViewModel? _page;
+    private TopLevel? _window;
     private ScrollViewer? _listScroll;
     private Vector? _offsetBeforeReplace;
 
@@ -178,6 +179,26 @@ public partial class HistoryPageView : UserControl
         ReportViewport();
     }
 
+    /// <inheritdoc />
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+
+        // On the window rather than on this page: F11 is heard wherever the focus is — on nothing too,
+        // where a freshly shown window leaves it (FEATURE-272A).
+        _window = TopLevel.GetTopLevel(this);
+        _window?.AddHandler(KeyDownEvent, OnFullscreenKeyDown, RoutingStrategies.Tunnel);
+    }
+
+    /// <inheritdoc />
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        _window?.RemoveHandler(KeyDownEvent, OnFullscreenKeyDown);
+        _window = null;
+
+        base.OnDetachedFromVisualTree(e);
+    }
+
     // ---------------------------------------------------------------- keeping the reader's place
 
     /// <summary>
@@ -222,6 +243,79 @@ public partial class HistoryPageView : UserControl
         {
             MoveSearchFocus(_page?.IsSearchBarOpen ?? false);
         }
+
+        if (e.PropertyName is nameof(HistoryPageViewModel.IsFullscreen))
+        {
+            MoveFullscreenFocus(_page?.IsFullscreen ?? false);
+        }
+    }
+
+    /// <summary>
+    /// Keeps the focus inside the page when fullscreen starts or ends, so the next key — Escape, F11,
+    /// an arrow in the files — reaches it (FEATURE-272A).
+    /// </summary>
+    /// <param name="isOn">Whether the page is in fullscreen now.</param>
+    /// <remarks>
+    /// Going fullscreen hides the command bar and the search bar: a focus there, or on nothing, goes to
+    /// the diff area. A focus already in the panel or the diff stays where it is. Leaving it, a focus
+    /// left on what is now hidden — the diff area when no diff was open, a back button gone with it —
+    /// goes to the diff area if it is still up, else to the graph. Posted, as <see cref="MoveFocus"/>
+    /// is: what is shown changes with the layout pass after this notification.
+    /// </remarks>
+    private void MoveFullscreenFocus(bool isOn)
+        => Dispatcher.UIThread.Post(() =>
+        {
+            IInputElement? focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
+            Visual? shown = focused is Visual { IsEffectivelyVisible: true } visual && this.IsVisualAncestorOf(visual) ? visual : null;
+
+            if (isOn)
+            {
+                bool inAPane = shown is not null
+                    && (DetailsPanel.IsVisualAncestorOf(shown) || ReferenceEquals(shown, DiffPage) || DiffPage.IsVisualAncestorOf(shown));
+
+                if (!inAPane && DiffPage.IsVisible)
+                {
+                    DiffPage.Focus();
+                }
+
+                return;
+            }
+
+            if (shown is not null)
+            {
+                return;
+            }
+
+            if (DiffPage.IsVisible)
+            {
+                DiffPage.Focus();
+            }
+            else if (CommitList.IsVisible)
+            {
+                FocusTheGraph();
+            }
+        });
+
+    /// <summary>
+    /// Turns fullscreen on and off on F11, while a line is selected and no dialog is asking a question
+    /// over the page (FEATURE-272A).
+    /// </summary>
+    /// <param name="sender">The window.</param>
+    /// <param name="e">The key.</param>
+    private void OnFullscreenKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.F11
+            || e.KeyModifiers != KeyModifiers.None
+            || _page is not { } page
+            || !IsEffectivelyVisible
+            || this.IsBehindOpenDialog
+            || !page.ToggleFullscreenCommand.CanExecute(null))
+        {
+            return;
+        }
+
+        page.ToggleFullscreenCommand.Execute(null);
+        e.Handled = true;
     }
 
     /// <summary>
@@ -293,7 +387,8 @@ public partial class HistoryPageView : UserControl
     /// <param name="e">The key.</param>
     private void OnFindKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key != Key.F || e.KeyModifiers != KeyModifiers.Control || _page is null)
+        // In fullscreen the graph's search bar is hidden: Ctrl+F is the diff viewer's alone there.
+        if (e.Key != Key.F || e.KeyModifiers != KeyModifiers.Control || _page is null || _page.IsFullscreen)
         {
             return;
         }
@@ -343,6 +438,18 @@ public partial class HistoryPageView : UserControl
                 return;
             }
 
+            // In fullscreen the diff area stays up with no diff open (FEATURE-272A): a focus that was in
+            // the diff goes to the area itself, so Escape still reaches the page.
+            if (!isOpen && DiffPage.IsVisible)
+            {
+                if (!DetailsPanel.IsKeyboardFocusWithin)
+                {
+                    DiffPage.Focus();
+                }
+
+                return;
+            }
+
             if (!isOpen && !DiffPage.IsVisible && CommitList.IsVisible)
             {
                 CommitList.Focus();
@@ -360,7 +467,7 @@ public partial class HistoryPageView : UserControl
     /// included, which would see it only after the diffs had gone. The search comes first: the bar is
     /// not under the diffs, and with the focus in the box the reader is in the box. Each Escape backs
     /// out of one thing: the text, then the bar (the focus going back to the diffs or the graph), then
-    /// the diffs.
+    /// fullscreen (FEATURE-272A), then the diffs.
     ///
     /// The diffs are left only while they are on screen: Escape on the graph itself belongs to
     /// whatever the reader is using — a context menu, a tooltip, the shell.
@@ -403,7 +510,7 @@ public partial class HistoryPageView : UserControl
             return;
         }
 
-        if (_page is not { IsDiffViewOpen: true } page)
+        if (_page is not { } page || !(page.IsFullscreen || page.IsDiffViewOpen))
         {
             return;
         }
@@ -412,6 +519,14 @@ public partial class HistoryPageView : UserControl
         // focus: its Escape would otherwise put the diffs away under it.
         if (this.IsBehindOpenDialog)
         {
+            return;
+        }
+
+        // Fullscreen first, the diff staying open: the next Escape puts it away.
+        if (page.IsFullscreen)
+        {
+            page.IsFullscreen = false;
+            e.Handled = true;
             return;
         }
 

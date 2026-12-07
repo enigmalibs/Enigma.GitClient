@@ -1092,7 +1092,7 @@
           <controls:EmptyState Name="FullscreenEmpty"
                                IconKind="FileText"
                                Title="No file picked"
-                               Message="Pick a file in the panel to see its changes."
+                               Message="Pick a file in the panel to see its changes. Escape or F11 leaves fullscreen."
                                IsVisible="{Binding !IsDiffViewOpen}" />
 
           <DockPanel Name="DiffPageBody" IsVisible="{Binding IsDiffViewOpen}">
