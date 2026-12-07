@@ -1,6 +1,6 @@
 # FEATURE-272A — Near-fullscreen diffs and panel
 
-**Status:** TODO
+**Status:** IN PROGRESS
 **Type:** FEATURE
 **Branch:** one per phase, see below
 **Run:** feature/2026-12-07-fullscreen-diffs-panel
@@ -50,7 +50,7 @@ panel's **top-right close button** leaves it.
 
 ## PHASE01 — Fullscreen mode on the history page
 
-**Status:** TODO
+**Status:** DONE
 **Branch:** `feature/feature-272a-phase01-fullscreen-page`
 
 ### Steps

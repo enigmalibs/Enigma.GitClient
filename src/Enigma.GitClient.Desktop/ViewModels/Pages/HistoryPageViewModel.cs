@@ -254,8 +254,9 @@ public sealed class HistoryPageViewModel : PageViewModelBase, IHistoryRowHost, I
         _infoBar = infoBar;
         _logger = logger;
 
-        CloseDiffViewCommand = new RelayCommand(() => IsDiffViewOpen = false);
-        CloseDetailsPanelCommand = new RelayCommand(() => SelectedRow = null);
+        CloseDiffViewCommand = new RelayCommand(OnCloseDiffView);
+        CloseDetailsPanelCommand = new RelayCommand(OnCloseDetailsPanel);
+        ToggleFullscreenCommand = new RelayCommand(() => IsFullscreen = !IsFullscreen, () => IsDetailsPanelOpen || IsFullscreen);
         ShowCommitDetailsCommand = new AsyncRelayCommand(() => commits.ShowDetails.ExecuteAsync(DetailsRow), () => DetailsRow?.Commit is not null);
         LoadMoreCommand = new AsyncRelayCommand(OnLoadMoreAsync, () => HasMore && IsNotBusy);
         ClearSearchCommand = new RelayCommand(() => SearchText = string.Empty, () => SearchText.Length > 0);
@@ -420,6 +421,15 @@ public sealed class HistoryPageViewModel : PageViewModelBase, IHistoryRowHost, I
                 OnPropertyChanged(nameof(IsWorkingTreeShown));
                 ShowCommitDetailsCommand.NotifyCanExecuteChanged();
 
+                // Fullscreen is the panel and its diffs: with no line, there is nothing left to show
+                // (FEATURE-272A).
+                if (value is null)
+                {
+                    IsFullscreen = false;
+                }
+
+                ToggleFullscreenCommand.NotifyCanExecuteChanged();
+
                 // The working tree reads itself only while it is the panel's: a panel nobody sees
                 // has no reason to run git status at every refresh.
                 WorkingTree.IsActive = IsWorkingTreeShown;
@@ -509,8 +519,97 @@ public sealed class HistoryPageViewModel : PageViewModelBase, IHistoryRowHost, I
         SelectedRow = ReferenceEquals(row, SelectedRow) ? null : row;
     }
 
-    /// <summary>Gets the command that closes the details panel, letting go of the selected line.</summary>
+    /// <summary>
+    /// Gets the command behind the details panel's close button: it closes the panel, letting go of the
+    /// selected line — or, in fullscreen, leaves fullscreen and keeps the line.
+    /// </summary>
     public RelayCommand CloseDetailsPanelCommand { get; }
+
+    /// <summary>Gets what the details panel's close button says it does, which follows the mode.</summary>
+    public string CloseDetailsPanelTip => IsFullscreen ? "Leave fullscreen" : "Close the panel";
+
+    /// <summary>Gets the details panel's close button's name for assistive technology.</summary>
+    public string CloseDetailsPanelName => IsFullscreen ? "Leave fullscreen" : "Close the details panel";
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the diffs and the details panel have the whole window
+    /// (FEATURE-272A).
+    /// </summary>
+    /// <remarks>
+    /// The page hides its command bar and its search bar, the diff area covers the graph — the diff,
+    /// or an invitation to pick a file when none is open — and the panel stays beside it. Turning it
+    /// on opens the diff on the first file when none is open, as <i>Show changes</i> does. It is
+    /// refused while no line is selected, and ends when the line goes or the page is left: there is
+    /// nothing to show without a line, and another page has the window's chrome to itself. Closing
+    /// the diff keeps it, so the reader can pick another file.
+    /// </remarks>
+    public bool IsFullscreen
+    {
+        get;
+        set
+        {
+            if (value && !IsDetailsPanelOpen)
+            {
+                // A toggle bound to it goes back to off.
+                OnPropertyChanged();
+                return;
+            }
+
+            if (!SetProperty(ref field, value))
+            {
+                return;
+            }
+
+            OnPropertyChanged(nameof(IsDiffAreaShown));
+            OnPropertyChanged(nameof(FullscreenTip));
+            OnPropertyChanged(nameof(CloseDetailsPanelTip));
+            OnPropertyChanged(nameof(CloseDetailsPanelName));
+            ToggleFullscreenCommand.NotifyCanExecuteChanged();
+
+            if (value && !IsDiffViewOpen)
+            {
+                IsDiffViewOpen = true;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether the diff area covers the graph: while a diff is open, and in
+    /// fullscreen whether or not one is.
+    /// </summary>
+    public bool IsDiffAreaShown => IsDiffViewOpen || IsFullscreen;
+
+    /// <summary>Gets what the fullscreen toggle says it does, which follows the mode.</summary>
+    public string FullscreenTip => IsFullscreen ? "Leave fullscreen" : "Show the diff and the panel in fullscreen";
+
+    /// <summary>
+    /// Gets the command that turns fullscreen on and off: while a line is selected, and to leave it.
+    /// </summary>
+    public RelayCommand ToggleFullscreenCommand { get; }
+
+    /// <summary>
+    /// What the details panel's close button does: in fullscreen it leaves fullscreen, the line and its
+    /// diff staying; otherwise it lets go of the line, which closes the panel.
+    /// </summary>
+    private void OnCloseDetailsPanel()
+    {
+        if (IsFullscreen)
+        {
+            IsFullscreen = false;
+            return;
+        }
+
+        SelectedRow = null;
+    }
+
+    /// <summary>
+    /// What "Back to the history" does: the graph comes back, so fullscreen ends with the diff.
+    /// </summary>
+    private void OnCloseDiffView()
+    {
+        IsFullscreen = false;
+        IsDiffViewOpen = false;
+    }
 
     /// <summary>
     /// Gets or sets a value indicating whether a file's diff is drawn over the graph.
@@ -538,6 +637,8 @@ public sealed class HistoryPageViewModel : PageViewModelBase, IHistoryRowHost, I
             {
                 return;
             }
+
+            OnPropertyChanged(nameof(IsDiffAreaShown));
 
             if (value)
             {
@@ -951,6 +1052,16 @@ public sealed class HistoryPageViewModel : PageViewModelBase, IHistoryRowHost, I
         {
             await ReloadAsync().ConfigureAwait(true);
         }
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Fullscreen ends with the page: the next page has the window's chrome back (FEATURE-272A).
+    /// </remarks>
+    public override Task<bool> OnDisappearingAsync()
+    {
+        IsFullscreen = false;
+        return base.OnDisappearingAsync();
     }
 
     /// <summary>
