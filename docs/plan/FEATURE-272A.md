@@ -1,6 +1,6 @@
 # FEATURE-272A — Near-fullscreen diffs and panel
 
-**Status:** IN PROGRESS
+**Status:** DONE
 **Type:** FEATURE
 **Branch:** one per phase, see below
 **Run:** feature/2026-12-07-fullscreen-diffs-panel
@@ -131,7 +131,7 @@ panel's **top-right close button** leaves it.
 
 ## PHASE03 — The window's chrome steps aside
 
-**Status:** TODO
+**Status:** DONE
 **Branch:** `feature/feature-272a-phase03-fullscreen-window`
 
 ### Steps

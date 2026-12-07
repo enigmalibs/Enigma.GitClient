@@ -97,6 +97,16 @@ public sealed class MainWindowViewModel : ViewModelBase
         _infoBar = infoBar;
         _history = history;
 
+        // The history's fullscreen is the window's too: its strip, its bands and its rail step aside
+        // (FEATURE-272A).
+        _history.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(HistoryPageViewModel.IsFullscreen))
+            {
+                OnPropertyChanged(nameof(IsFullscreen));
+            }
+        };
+
         _sync = sync;
         _merges = merges;
         _autoRefresh = autoRefresh;
@@ -146,6 +156,12 @@ public sealed class MainWindowViewModel : ViewModelBase
     /// binds straight through to the page rather than keeping a second copy of the same counters.
     /// </remarks>
     public ConflictResolutionPageViewModel Conflicts { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether the history's diffs and details panel have the whole window: the
+    /// repository strip, the bands under it and the navigation rail are hidden meanwhile (FEATURE-272A).
+    /// </summary>
+    public bool IsFullscreen => _history.IsFullscreen;
 
     /// <summary>
     /// Gets the navigation service the rail and the content area bind to.

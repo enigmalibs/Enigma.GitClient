@@ -53,6 +53,9 @@ Two things matter more than everything else in this app:
   shows the change with the context you chose, and wraps long lines if you ask it to
 - A minimap in place of the diff's vertical scrollbar: where the changes are, where you are, and
   click or drag it to go there
+- **Fullscreen** for the diffs and the details panel, for a commit or for the uncommitted work: the
+  corners button in the panel's header, or F11, gives them the whole window; Escape, F11 or the
+  panel's close button brings the rest back
 - Branch management — create, rename, delete, set upstream, checkout
 - Worktrees: *Create worktree…* on a commit's line, a branch's badge or a branch's line in the
   branches dialog creates a new branch from it, checked out in a working directory of its own —
