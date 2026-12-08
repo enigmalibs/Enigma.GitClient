@@ -470,7 +470,7 @@ completion records live in `docs/done/<ID>.md`.
 | - PHASE02        | F11 toggles, Escape leaves               | DONE      | (in FEATURE-272A.md)          |
 | - PHASE03        | The window's chrome steps aside          | DONE      | (in FEATURE-272A.md)          |
 | FEATURE-A097     | Committer above the details date         | DONE      | docs/plan/FEATURE-A097.md     |
-| FEATURE-899B     | Release 6.21.0                           | TODO      | docs/plan/FEATURE-899B.md     |
+| FEATURE-899B     | Release 6.21.0                           | DONE      | docs/plan/FEATURE-899B.md     |
 
 > `BUG-6EAA` abandoned at the user's request: out of the run's scope. Its unverified work (a Windows retry in
 > `AtomicFile`, Windows-safe App test cleanup) is on the unmerged branch `bugfix/bug-6eaa-windows-test-suite`.

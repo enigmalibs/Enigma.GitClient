@@ -10,17 +10,17 @@ Two things matter more than everything else in this app:
 2. **The diff viewer** — colour-coded additions, deletions and intra-line changes, unified or
    side-by-side.
 
-> **What's new in 6.20** — fixes from a full review of the code: git, the terminal and the file
-> manager are started by their full path, never looked for in the repository's folder; a changed file
-> that would run is shown in the file manager rather than opened; the tokens, their key and the
-> accounts list are written in one step, and a list that cannot be read is kept aside; a log file, one
-> a day, which the *Something went wrong* dialog names; the conflict page folds long unchanged
-> stretches; and the create and clone dialogs check the disk without stalling.
-> 6.19 before it: submodules: the *Submodules* dialog, beside *Worktrees*, lists them and where each
-> one stands; a clone downloads them, and they follow every checkout, pull, merge, reset, revert or
-> squash the app performs (*Update submodules automatically* in Settings turns that off); a band says
-> when one is not downloaded or behind; a submodule's change says which way it goes, a commit that
-> moves one back asks first, and a push never publishes a submodule commit no remote has.
+> **What's new in 6.21** — the details panel's header names who committed the commit, and the author
+> when someone else wrote it, above its date and time; fullscreen for the diffs and the panel, with the
+> corners button or F11, Escape to leave; the file lists' filter hides behind a button, and each half
+> of the working tree has one row of tools; a history line under the pointer shows its date and time;
+> and a file another tool commits while its diff is open no longer leaves the page empty.
+> 6.20 before it: fixes from a full review of the code: git, the terminal and the file manager are
+> started by their full path, never looked for in the repository's folder; a changed file that would
+> run is shown in the file manager rather than opened; the tokens, their key and the accounts list are
+> written in one step, and a list that cannot be read is kept aside; a log file, one a day, which the
+> *Something went wrong* dialog names; the conflict page folds long unchanged stretches; and the create
+> and clone dialogs check the disk without stalling.
 > Coming from 5.9? The buttons on the
 > branches', tags' and remotes' rows moved into each line's menu in 6.0, and the automatic refresh
 > runs every 60 seconds: read *Upgrading from 5.9* under 6.0.0. Coming from 5.1.0? The program was
@@ -43,6 +43,8 @@ Two things matter more than everything else in this app:
   the tree's folders folding on a click and two buttons opening or closing them all; pick a file and
   its diff opens over the graph, with the panel still beside it, and click the file again to put the
   diff away
+- The details panel's header names the commit, who committed it (and who wrote it, when that is
+  someone else) and when it was made
 - A commit's details — its title, description, author and email, date and how long ago that was, and
   full hash — in a dialog opened from the details panel's header, the diff view's or the commit's
   line menu, every value selectable to copy

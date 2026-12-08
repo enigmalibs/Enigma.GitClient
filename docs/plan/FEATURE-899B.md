@@ -1,6 +1,6 @@
 # FEATURE-899B — Release 6.21.0
 
-**Status:** TODO
+**Status:** DONE
 **Type:** FEATURE
 **Branch:** `feature/feature-899b-release-6-21-0`
 **Run:** feature/2026-12-08-committer-release-6-21
