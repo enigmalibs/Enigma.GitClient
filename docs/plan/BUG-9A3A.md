@@ -1,6 +1,6 @@
 # BUG-9A3A — Five Desktop tests green on Linux
 
-**Status:** IN PROGRESS
+**Status:** DONE
 **Type:** BUG
 **Branch:** one per phase, see below
 **Run:** bugfix/2026-12-08-desktop-suite-green
@@ -67,7 +67,7 @@ followed a change to the product or assumed Windows.
 
 ## PHASE03 — Watcher test reads the watch's failures
 
-**Status:** TODO
+**Status:** DONE
 **Branch:** `bugfix/bug-9a3a-phase03-watcher-log-test`
 
 ### Steps
