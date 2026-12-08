@@ -50,7 +50,7 @@ followed a change to the product or assumed Windows.
 
 ## PHASE02 — Dialog test uses a name no OS allows
 
-**Status:** TODO
+**Status:** DONE
 **Branch:** `bugfix/bug-9a3a-phase02-dialog-name-test`
 
 ### Steps

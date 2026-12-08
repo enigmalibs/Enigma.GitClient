@@ -473,7 +473,7 @@ completion records live in `docs/done/<ID>.md`.
 | FEATURE-899B     | Release 6.21.0                           | DONE        | docs/plan/FEATURE-899B.md     |
 | BUG-9A3A         | Five Desktop tests green on Linux        | IN PROGRESS | docs/plan/BUG-9A3A.md         |
 | - PHASE01        | Command bar tests skip hidden buttons    | DONE        | (in BUG-9A3A.md)              |
-| - PHASE02        | Dialog test uses a name no OS allows     | TODO        | (in BUG-9A3A.md)              |
+| - PHASE02        | Dialog test uses a name no OS allows     | DONE        | (in BUG-9A3A.md)              |
 | - PHASE03        | Watcher test reads the watch's failures  | TODO        | (in BUG-9A3A.md)              |
 
 > `BUG-6EAA` abandoned at the user's request: out of the run's scope. Its unverified work (a Windows retry in
