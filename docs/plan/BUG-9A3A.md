@@ -1,6 +1,6 @@
 # BUG-9A3A — Five Desktop tests green on Linux
 
-**Status:** TODO
+**Status:** IN PROGRESS
 **Type:** BUG
 **Branch:** one per phase, see below
 **Run:** bugfix/2026-12-08-desktop-suite-green
@@ -28,7 +28,7 @@ followed a change to the product or assumed Windows.
 
 ## PHASE01 — Command bar tests skip hidden buttons
 
-**Status:** TODO
+**Status:** DONE
 **Branch:** `bugfix/bug-9a3a-phase01-command-bar-tests`
 
 ### Steps
