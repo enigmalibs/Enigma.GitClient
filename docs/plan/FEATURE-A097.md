@@ -1,6 +1,6 @@
 # FEATURE-A097 — Committer above the details date
 
-**Status:** TODO
+**Status:** DONE
 **Type:** FEATURE
 **Branch:** `feature/feature-a097-committer-identity`
 **Run:** feature/2026-12-08-committer-release-6-21

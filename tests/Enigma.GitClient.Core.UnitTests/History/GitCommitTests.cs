@@ -89,6 +89,25 @@ public sealed class GitCommitTests
     public void SignatureToString_RendersNameAndEmail()
         => Assert.Equal("Ada Lovelace <ada@example.com>", Ada.ToString());
 
+    [Theory]
+    [InlineData("Ada Lovelace", "ada@example.com", true)]
+    [InlineData("Ada Lovelace", "Ada@Example.COM", true)]
+    [InlineData("ada lovelace", "ada@example.com", false)]
+    [InlineData("Ada Lovelace", "ada@elsewhere.org", false)]
+    [InlineData("Charles Babbage", "ada@example.com", false)]
+    public void IsSameIdentityAs_ComparesTheNameExactly_AndTheEmailWhateverItsCase(string name, string email, bool expected)
+    {
+        // Signed a day later: the date never counts.
+        GitSignature other = new(name, email, Ada.When.AddDays(1));
+
+        Assert.Equal(expected, Ada.IsSameIdentityAs(other));
+        Assert.Equal(expected, other.IsSameIdentityAs(Ada));
+    }
+
+    [Fact]
+    public void IsSameIdentityAs_RejectsNoSignature()
+        => Assert.Throws<ArgumentNullException>(() => Ada.IsSameIdentityAs(null!));
+
     [Fact]
     public void Construction_RejectsABlankSha()
         => Assert.Throws<ArgumentException>(() => Commit("  ", []));

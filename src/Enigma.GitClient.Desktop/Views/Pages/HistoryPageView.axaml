@@ -408,6 +408,8 @@
           <!-- Which line this is, its details, fullscreen and the way out — on one line, as the diff
                view's header has them; for a commit, its date and time under its subject (FEATURE-8F0A):
                the author's date, the one the history's date column shows, with its age as the tip.
+               Between the two, who committed it, and who wrote it when that is someone else, both in
+               full as the tip (FEATURE-A097).
                In fullscreen the close button leaves fullscreen, and says so (FEATURE-272A). -->
           <Border DockPanel.Dock="Top"
                   Name="DetailsHeader"
@@ -422,6 +424,13 @@
                            ToolTip.Tip="{Binding DetailsRow.Subject}"
                            FontSize="14"
                            FontWeight="SemiBold"
+                           TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource EnigmaForegroundBrush}" />
+                <TextBlock Name="DetailsCommitter"
+                           Text="{Binding DetailsRow.CommitterText}"
+                           ToolTip.Tip="{Binding DetailsRow.CommitterTooltip}"
+                           IsVisible="{Binding DetailsRow.CommitterText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                           FontSize="12"
                            TextTrimming="CharacterEllipsis"
                            Foreground="{DynamicResource EnigmaForegroundBrush}" />
                 <TextBlock Name="DetailsDate"

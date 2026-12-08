@@ -780,6 +780,34 @@ public sealed class CommitRowViewModel : ViewModelBase
     /// <summary>Gets the author's name and email, for the avatar's tooltip.</summary>
     public string AuthorTooltip { get; }
 
+    /// <summary>
+    /// Gets who committed the commit, as the details panel's header shows it above the date
+    /// (FEATURE-A097): the committer's name and email, followed by "· authored by" and the author's
+    /// name when someone else wrote it. The date under it is the author's.
+    /// </summary>
+    /// <remarks>
+    /// Formatted the first time it is asked for and kept: only the line in the details panel asks.
+    /// Empty for the uncommitted-changes row.
+    /// </remarks>
+    public string CommitterText
+        => field ??= Commit is { } commit
+            ? commit.Committer.IsSameIdentityAs(commit.Author)
+                ? commit.Committer.ToString()
+                : $"{commit.Committer} · authored by {(commit.Author.Name.Length > 0 ? commit.Author.Name : commit.Author.Email)}"
+            : string.Empty;
+
+    /// <summary>
+    /// Gets the tooltip of <see cref="CommitterText"/>: both identities in full, labelled, since the
+    /// line may be cut short in a narrow panel.
+    /// </summary>
+    /// <remarks>Formatted the first time it is asked for and kept. Empty for the uncommitted-changes row.</remarks>
+    public string CommitterTooltip
+        => field ??= Commit is { } commit
+            ? commit.Committer.IsSameIdentityAs(commit.Author)
+                ? $"Author and committer: {commit.Committer}"
+                : $"Committer: {commit.Committer}\nAuthor: {commit.Author}"
+            : string.Empty;
+
     /// <summary>Gets the abbreviated SHA.</summary>
     public string ShortSha { get; }
 
