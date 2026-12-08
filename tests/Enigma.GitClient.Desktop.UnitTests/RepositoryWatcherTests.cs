@@ -241,17 +241,25 @@ public sealed class RepositoryWatcherTests
             using Harness harness = Harness.Create();
             harness.Source.Failure = new IOException("The configured user limit (128) on the number of inotify instances has been reached.");
 
+            // What the watcher said about the watches it could not start; it logs other things too,
+            // starting with its own start.
+            RecordedLogEntry[] Refusals()
+                => [.. harness.Logger.Entries.Where(entry => entry.Message.Contains("cannot be watched", StringComparison.Ordinal))];
+
             await harness.Context.OpenAsync(Handle("first"));
-            await harness.UntilAsync(() => harness.Source.Attempts == 1 && harness.Logger.Entries.Count > 0);
+            await harness.UntilAsync(() => harness.Source.Attempts == 1 && Refusals().Length == 1);
 
             await harness.Context.OpenAsync(Handle("second"));
-            await harness.UntilAsync(() => harness.Source.Attempts == 2 && harness.Logger.Entries.Count > 1);
+            await harness.UntilAsync(() => harness.Source.Attempts == 2 && Refusals().Length == 2);
 
             Assert.False(harness.Watcher.IsWatching);
             Assert.Empty(harness.Refresh.Calls);
             Assert.Single(harness.Logger.Entries, entry => entry.Level == LogLevel.Warning);
-            Assert.Contains("max_user_watches", harness.Logger.Entries[0].Message, StringComparison.Ordinal);
-            Assert.Equal(LogLevel.Debug, harness.Logger.Entries[1].Level);
+
+            RecordedLogEntry[] refusals = Refusals();
+            Assert.Equal(LogLevel.Warning, refusals[0].Level);
+            Assert.Contains("max_user_watches", refusals[0].Message, StringComparison.Ordinal);
+            Assert.Equal(LogLevel.Debug, refusals[1].Level);
         });
     }
 

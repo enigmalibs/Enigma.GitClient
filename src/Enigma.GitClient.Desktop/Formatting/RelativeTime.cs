@@ -85,6 +85,17 @@ public static class RelativeTime
             ? string.Empty
             : value.ToLocalTime().ToString("dddd d MMMM yyyy 'at' HH:mm:ss", CultureInfo.CurrentCulture);
 
+    /// <summary>
+    /// Formats a timestamp in the reader's culture's short date and time, for where the full form
+    /// would not fit: the history's date column, under the pointer (FEATURE-8F0A).
+    /// </summary>
+    /// <param name="value">The timestamp.</param>
+    /// <returns>The local date and time — <c>04.03.2026 10:20</c> in a Swiss culture.</returns>
+    public static string FormatCompact(DateTimeOffset value)
+        => value == DateTimeOffset.MinValue
+            ? string.Empty
+            : value.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
+
     private static string Plural(int count, string unit)
     {
         int safe = Math.Max(1, count);

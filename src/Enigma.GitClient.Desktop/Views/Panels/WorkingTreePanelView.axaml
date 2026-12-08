@@ -9,85 +9,62 @@
   <!-- The two halves of the change, and the commit box under them. -->
   <Grid RowDefinitions="*,Auto,*,Auto">
 
-    <DockPanel Grid.Row="0">
-      <Border DockPanel.Dock="Top"
-              BorderBrush="{DynamicResource EnigmaBorderSubtleBrush}"
-              BorderThickness="0,0,0,1"
-              Padding="10,6">
-        <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6">
-          <TextBlock Grid.Column="0"
-                     Text="Not staged"
-                     VerticalAlignment="Center"
-                     FontSize="12"
-                     FontWeight="SemiBold"
-                     Foreground="{DynamicResource EnigmaForegroundSecondaryBrush}" />
+    <!-- Each half's title and buttons are on its list's own row of tools (FEATURE-8F0A): a bar of
+         their own above it took a second row of the list's height, and the filter a third. The
+         buttons bind to this panel, so they carry its data context rather than the list's. -->
+    <panels:ChangedFilesPanelView Grid.Row="0" Name="UnstagedFiles" DataContext="{Binding Unstaged}">
+      <panels:ChangedFilesPanelView.Tools>
+        <StackPanel Orientation="Horizontal"
+                    Spacing="2"
+                    x:DataType="vm:WorkingTreePanelViewModel"
+                    DataContext="{Binding $parent[panels:WorkingTreePanelView].DataContext}">
           <!-- Red, the colour of what cannot be undone, for as long as there is anything to lose. -->
-          <Button Grid.Column="1"
-                  Name="DiscardAll"
+          <Button Name="DiscardAll"
                   Classes="toolbar danger"
                   Command="{Binding DiscardAllCommand}"
                   ToolTip.Tip="Discard everything"
                   AutomationProperties.Name="Discard everything">
             <ei:Icon Kind="TrashSimple" Classes="toolbar" />
           </Button>
-          <Button Grid.Column="2"
-                  Name="StashAll"
+          <Button Name="StashAll"
                   Classes="toolbar"
                   Command="{Binding StashAllCommand}"
                   ToolTip.Tip="Stash all changes: put everything aside on the stash"
                   AutomationProperties.Name="Stash all changes">
             <ei:Icon Kind="Archive" Classes="toolbar" />
           </Button>
-          <Button Grid.Column="3"
-                  Name="StageAll"
+          <Button Name="StageAll"
                   Classes="toolbar"
                   Command="{Binding StageAllCommand}"
                   ToolTip.Tip="Stage everything"
                   AutomationProperties.Name="Stage everything">
-            <StackPanel Orientation="Horizontal" Spacing="5">
-              <ei:Icon Kind="Plus" Classes="toolbar" VerticalAlignment="Center" />
-              <TextBlock Text="Stage all" FontSize="12" VerticalAlignment="Center" />
-            </StackPanel>
+            <ei:Icon Kind="Plus" Classes="toolbar" />
           </Button>
-        </Grid>
-      </Border>
-
-      <panels:ChangedFilesPanelView Name="UnstagedFiles" DataContext="{Binding Unstaged}" />
-    </DockPanel>
+        </StackPanel>
+      </panels:ChangedFilesPanelView.Tools>
+    </panels:ChangedFilesPanelView>
 
     <GridSplitter Grid.Row="1"
                   Height="4"
                   ResizeDirection="Rows"
                   Background="{DynamicResource EnigmaBorderSubtleBrush}" />
 
-    <DockPanel Grid.Row="2">
-      <Border DockPanel.Dock="Top"
-              BorderBrush="{DynamicResource EnigmaBorderSubtleBrush}"
-              BorderThickness="0,1,0,1"
-              Padding="10,6">
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-          <TextBlock Grid.Column="0"
-                     Text="Staged"
-                     VerticalAlignment="Center"
-                     FontSize="12"
-                     FontWeight="SemiBold"
-                     Foreground="{DynamicResource EnigmaForegroundSecondaryBrush}" />
-          <Button Grid.Column="1"
-                  Name="UnstageAll"
+    <panels:ChangedFilesPanelView Grid.Row="2" Name="StagedFiles" DataContext="{Binding Staged}">
+      <panels:ChangedFilesPanelView.Tools>
+        <StackPanel Orientation="Horizontal"
+                    Spacing="2"
+                    x:DataType="vm:WorkingTreePanelViewModel"
+                    DataContext="{Binding $parent[panels:WorkingTreePanelView].DataContext}">
+          <Button Name="UnstageAll"
                   Classes="toolbar"
                   Command="{Binding UnstageAllCommand}"
                   ToolTip.Tip="Unstage everything"
                   AutomationProperties.Name="Unstage everything">
-            <StackPanel Orientation="Horizontal" Spacing="5">
-              <ei:Icon Kind="Minus" Classes="toolbar" VerticalAlignment="Center" />
-              <TextBlock Text="Unstage all" FontSize="12" VerticalAlignment="Center" />
-            </StackPanel>
+            <ei:Icon Kind="Minus" Classes="toolbar" />
           </Button>
-        </Grid>
-      </Border>
-
-      <panels:ChangedFilesPanelView Name="StagedFiles" DataContext="{Binding Staged}" />
-    </DockPanel>
+        </StackPanel>
+      </panels:ChangedFilesPanelView.Tools>
+    </panels:ChangedFilesPanelView>
 
     <!-- The commit box. Ctrl+Enter commits, which is what every other client does. -->
     <Border Grid.Row="3"

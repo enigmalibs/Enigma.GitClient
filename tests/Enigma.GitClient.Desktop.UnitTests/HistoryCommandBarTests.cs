@@ -103,6 +103,14 @@ public sealed class HistoryCommandBarTests
         Dispatcher.UIThread.RunJobs();
     }
 
+    /// <summary>
+    /// The command row's children that are shown, in order. <c>OpenSubmodules</c> shows only for a
+    /// repository that declares submodules, which the test repository does not: hidden, it is never
+    /// laid out, so it has neither a label nor a place on the bar.
+    /// </summary>
+    private static Control[] ShownCommands(HistoryPageView page)
+        => [.. Named<StackPanel>(page, "Commands").Children.Where(child => child.IsVisible)];
+
     private static TextBlock LabelOf(Button button)
         => button.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("commandlabel"));
 
@@ -138,13 +146,20 @@ public sealed class HistoryCommandBarTests
 
             try
             {
-                string[] read = [.. Named<StackPanel>(page, "Commands").Children
+                string[] read = [.. ShownCommands(page)
                     .Select(child => child is Button button ? LabelOf(button).Text ?? string.Empty : "|")];
 
                 Assert.Equal(
                     ["Fetch", "Pull", "Push", "Stash", "|", "Folder", "Terminal", "|",
                      "Branches", "Worktrees", "Tags", "Remotes", "|", "Refresh", "Close", "|", "Search"],
                     read);
+
+                // Submodules, hidden here, has its place all the same: after Worktrees, before Tags.
+                string?[] all = [.. Named<StackPanel>(page, "Commands").Children.Select(child => child.Name)];
+                int submodules = Array.IndexOf(all, "OpenSubmodules");
+
+                Assert.False(Named<Button>(page, "OpenSubmodules").IsVisible);
+                Assert.Equal(["OpenWorktrees", "OpenSubmodules", "OpenTags"], all[(submodules - 1)..(submodules + 2)]);
 
                 await LetTheHistoryFinishAsync(services);
             }
@@ -375,7 +390,7 @@ public sealed class HistoryCommandBarTests
             try
             {
                 StackPanel commands = Named<StackPanel>(page, "Commands");
-                Control[] children = [.. commands.Children];
+                Control[] children = ShownCommands(page);
 
                 for (int index = 1; index < children.Length; index++)
                 {
@@ -490,7 +505,7 @@ public sealed class HistoryCommandBarTests
             try
             {
                 Border bar = Named<Border>(page, "CommandBar");
-                Button[] buttons = [.. Named<StackPanel>(page, "Commands").Children.OfType<Button>()];
+                Button[] buttons = [.. ShownCommands(page).OfType<Button>()];
 
                 Assert.True(bar.GetVisualDescendants().OfType<Controls.CommandBarPanel>().Single().IsCompact);
                 Assert.All(buttons, button => Assert.False(LabelOf(button).IsEffectivelyVisible));

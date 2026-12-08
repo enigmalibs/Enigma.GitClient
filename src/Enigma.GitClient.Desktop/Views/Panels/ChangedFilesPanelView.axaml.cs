@@ -15,6 +15,12 @@ namespace Enigma.GitClient.Desktop.Views.Panels;
 /// </summary>
 public partial class ChangedFilesPanelView : UserControl
 {
+    /// <summary>
+    /// Defines the <see cref="Tools"/> property.
+    /// </summary>
+    public static readonly StyledProperty<object?> ToolsProperty =
+        AvaloniaProperty.Register<ChangedFilesPanelView, object?>(nameof(Tools));
+
     // A plain press on the line that is already selected, which lets go of it when it is released on
     // the same line without having become a drag.
     private PendingToggle? _toggle;
@@ -43,6 +49,99 @@ public partial class ChangedFilesPanelView : UserControl
         AddHandler(PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel);
         AddHandler(PointerMovedEvent, OnPointerMoved, RoutingStrategies.Tunnel);
         AddHandler(PointerReleasedEvent, OnPointerReleased, RoutingStrategies.Tunnel);
+
+        // The filter box is the reader's to open: the click that opens it means to type in it.
+        ToggleFilter.Click += (_, _) => OnFilterToggled();
+        FilterBox.AddHandler(KeyDownEvent, OnFilterKeyDown, RoutingStrategies.Tunnel);
+    }
+
+    /// <summary>
+    /// Gets or sets what the host page adds at the right end of the header's row — the working tree's
+    /// stage, unstage and discard buttons — or <see langword="null"/> for nothing.
+    /// </summary>
+    /// <remarks>
+    /// On the list's own row rather than on a bar of the host's above it, so the list loses one row of
+    /// its height to its buttons and not two (FEATURE-8F0A). The content keeps the data context it is
+    /// given: the host sets the one its buttons bind to.
+    /// </remarks>
+    public object? Tools
+    {
+        get => GetValue(ToolsProperty);
+        set => SetValue(ToolsProperty, value);
+    }
+
+    /// <summary>
+    /// The style class the filter box carries, by which the page knows a key is the box's own.
+    /// </summary>
+    public const string FilterBoxClass = "filefilter";
+
+    /// <summary>
+    /// Says whether a key event comes from a file list's filter box, which answers Escape itself.
+    /// </summary>
+    /// <param name="source">The event's source: the element with the focus.</param>
+    /// <returns><see langword="true"/> when the source is in a filter box.</returns>
+    /// <remarks>
+    /// The page handles Escape while tunnelling — it leaves the diffs on it — so it sees the key before
+    /// the box does, and has to leave it to the box: each Escape backs out of one thing, the filter's
+    /// text, then the box, and only then the diffs.
+    /// </remarks>
+    public static bool IsInFilterBox(object? source)
+        => source is Visual visual
+            && visual.GetSelfAndVisualAncestors().OfType<TextBox>().Any(box => box.Classes.Contains(FilterBoxClass));
+
+    // ---------------------------------------------------------------- the filter
+
+    /// <summary>
+    /// Puts the caret in the filter box when the toggle has just opened it.
+    /// </summary>
+    /// <remarks>
+    /// Posted: the box is shown by the layout pass after the toggle's click, and a hidden box takes no
+    /// focus.
+    /// </remarks>
+    private void OnFilterToggled()
+    {
+        if (ToggleFilter.IsChecked != true)
+        {
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (FilterRow.IsVisible)
+            {
+                FilterBox.Focus(NavigationMethod.Tab);
+                FilterBox.SelectAll();
+            }
+        });
+    }
+
+    /// <summary>
+    /// Clears the filter on Escape, and puts the box away when there was nothing left to clear.
+    /// </summary>
+    /// <param name="sender">The box.</param>
+    /// <param name="e">The key.</param>
+    /// <remarks>
+    /// Put away from inside, the box would leave the focus on nothing: it goes to the toggle, where the
+    /// next Escape is the page's again.
+    /// </remarks>
+    private void OnFilterKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape || DataContext is not ChangedFilesPanelViewModel panel)
+        {
+            return;
+        }
+
+        if (panel.SearchText.Length > 0)
+        {
+            panel.SearchText = string.Empty;
+        }
+        else
+        {
+            panel.IsFilterOpen = false;
+            ToggleFilter.Focus(NavigationMethod.Tab);
+        }
+
+        e.Handled = true;
     }
 
     // ---------------------------------------------------------------- the lines are toggles

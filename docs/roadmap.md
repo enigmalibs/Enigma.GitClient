@@ -459,6 +459,22 @@ completion records live in `docs/done/<ID>.md`.
 | - PHASE27        | [Medium] SOLID-02 Profiles page split    | DONE      | (in CODE-REVIEW-6E56.md)      |
 | - PHASE28        | [Medium] SOLID-02 Operation reporter     | DONE      | (in CODE-REVIEW-6E56.md)      |
 | FEATURE-A173     | Release 6.20.0                           | DONE      | docs/plan/FEATURE-A173.md     |
+| FEATURE-8F0A     | Right panel and history date polish      | DONE      | docs/plan/FEATURE-8F0A.md     |
+| - PHASE01        | Filter files behind a toggle             | DONE      | (in FEATURE-8F0A.md)          |
+| - PHASE02        | One toolbar row per file list            | DONE      | (in FEATURE-8F0A.md)          |
+| - PHASE03        | Commit date in the details header        | DONE      | (in FEATURE-8F0A.md)          |
+| - PHASE04        | Exact date on a hovered line             | DONE      | (in FEATURE-8F0A.md)          |
+| BUG-1DD7         | Uncommitted line after external commit   | DONE      | docs/plan/BUG-1DD7.md         |
+| FEATURE-272A     | Near-fullscreen diffs and panel          | DONE      | docs/plan/FEATURE-272A.md     |
+| - PHASE01        | Fullscreen mode on the history page      | DONE      | (in FEATURE-272A.md)          |
+| - PHASE02        | F11 toggles, Escape leaves               | DONE      | (in FEATURE-272A.md)          |
+| - PHASE03        | The window's chrome steps aside          | DONE      | (in FEATURE-272A.md)          |
+| FEATURE-A097     | Committer above the details date         | DONE      | docs/plan/FEATURE-A097.md     |
+| FEATURE-899B     | Release 6.21.0                           | DONE      | docs/plan/FEATURE-899B.md     |
+| BUG-9A3A         | Five Desktop tests green on Linux        | DONE      | docs/plan/BUG-9A3A.md         |
+| - PHASE01        | Command bar tests skip hidden buttons    | DONE      | (in BUG-9A3A.md)              |
+| - PHASE02        | Dialog test uses a name no OS allows     | DONE      | (in BUG-9A3A.md)              |
+| - PHASE03        | Watcher test reads the watch's failures  | DONE      | (in BUG-9A3A.md)              |
 
 > `BUG-6EAA` abandoned at the user's request: out of the run's scope. Its unverified work (a Windows retry in
 > `AtomicFile`, Windows-safe App test cleanup) is on the unmerged branch `bugfix/bug-6eaa-windows-test-suite`.

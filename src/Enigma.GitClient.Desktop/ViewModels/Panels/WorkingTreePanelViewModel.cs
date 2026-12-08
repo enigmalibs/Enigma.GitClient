@@ -161,10 +161,12 @@ public sealed class WorkingTreePanelViewModel : ViewModelBase, IDisposable
 
         // The lists are the same control a commit's files are listed in; what differs is the verbs a
         // row offers and what an empty one means here.
+        Unstaged.Title = "Not staged";
         Unstaged.Actions = new ChangedFileRowActions("Stage", StageCommand, "Discard…", DiscardCommand);
         Unstaged.EmptyTitle = "Nothing to stage";
         Unstaged.EmptyMessage = "Everything you have changed is already staged.";
 
+        Staged.Title = "Staged";
         Staged.Actions = new ChangedFileRowActions("Unstage", UnstageCommand, PrimaryIcon: "Minus");
         Staged.EmptyTitle = "Nothing staged";
         Staged.EmptyMessage = "Stage the changes you want in the next commit.";

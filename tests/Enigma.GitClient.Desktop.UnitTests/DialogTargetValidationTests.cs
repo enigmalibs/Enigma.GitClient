@@ -88,7 +88,9 @@ public sealed class DialogTargetValidationTests
                     return string.Empty;
                 })
             {
-                DirectoryName = "bad|name",
+                // '/' is refused on every platform; '|' only on Windows, so on Linux it is no field
+                // problem, and the probe rightly runs.
+                DirectoryName = "bad/name",
             };
 
             await model.ValidateNowAsync();

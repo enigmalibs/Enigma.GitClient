@@ -465,6 +465,28 @@ public sealed class ChangedFilesPanelViewModel : ViewModelBase, IDisposable
     public string EmptyTitle { get; set => SetProperty(ref field, value); } = "No files";
 
     /// <summary>
+    /// Gets or sets what the list is, said before its summary on the header's row — "Not staged" —
+    /// or <see langword="null"/> when the page around it already says so. The host sets it.
+    /// </summary>
+    public string? Title
+    {
+        get;
+        set
+        {
+            if (SetProperty(ref field, value))
+            {
+                OnPropertyChanged(nameof(HeaderTip));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets the header's title and summary in full, for its tooltip: on a narrow panel the row's
+    /// buttons leave them little room, and they give way first (FEATURE-8F0A).
+    /// </summary>
+    public string HeaderTip => Title is { Length: > 0 } title ? $"{title} — {Summary}" : Summary;
+
+    /// <summary>
     /// Gets or sets the actions the host page offers on every row, or <see langword="null"/> when
     /// the panel is read-only.
     /// </summary>
@@ -542,6 +564,25 @@ public sealed class ChangedFilesPanelViewModel : ViewModelBase, IDisposable
 
     /// <summary>Gets a value indicating whether the tree is shown.</summary>
     public bool IsTreeMode => ViewMode == ChangedFilesViewMode.Tree;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the filter box is on screen, which it is only when the
+    /// reader asks for it: a box always there takes a row of the list's height (FEATURE-8F0A).
+    /// </summary>
+    /// <remarks>
+    /// Closing it clears the filter: a box nobody sees must not go on hiding files from them.
+    /// </remarks>
+    public bool IsFilterOpen
+    {
+        get;
+        set
+        {
+            if (SetProperty(ref field, value) && !value)
+            {
+                SearchText = string.Empty;
+            }
+        }
+    }
 
     /// <summary>
     /// Gets or sets a substring the shown paths must contain.
@@ -800,6 +841,7 @@ public sealed class ChangedFilesPanelViewModel : ViewModelBase, IDisposable
 
         OnPropertyChanged(nameof(FileCount));
         OnPropertyChanged(nameof(Summary));
+        OnPropertyChanged(nameof(HeaderTip));
 
         Rebuild(keep, sameChange: keepSelection);
     }
