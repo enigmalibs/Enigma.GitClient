@@ -45,6 +45,24 @@ public sealed record GitSignature(string Name, string Email, DateTimeOffset When
         };
     }
 
+    /// <summary>
+    /// Says whether another signature names the same person: the same name, and the same email
+    /// whatever its case. When each signed is not compared.
+    /// </summary>
+    /// <param name="other">The other signature, typically a commit's author against its committer.</param>
+    /// <returns><see langword="true"/> when both name the same person.</returns>
+    /// <remarks>
+    /// An amend or a rebase moves the committer's date but not who they are, so the dates never
+    /// count. Mail systems treat an address's case as the same address, and so does this.
+    /// </remarks>
+    public bool IsSameIdentityAs(GitSignature other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+
+        return string.Equals(Name, other.Name, StringComparison.Ordinal)
+            && string.Equals(Email, other.Email, StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <inheritdoc />
     public override string ToString() => Email.Length > 0 ? $"{Name} <{Email}>" : Name;
 }

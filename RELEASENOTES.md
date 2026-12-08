@@ -1,5 +1,104 @@
 # Release notes
 
+## 6.21.0 — 2026-12-08
+
+A minor release for the right panel and the diffs. It shows more of a commit where you look at it and
+gives the diffs the whole window when you ask:
+
+- **the details panel's header names who committed the commit**, and the author when someone else
+  wrote it, above its date and time, which it now shows too;
+- **fullscreen for the diffs and the details panel**: the corners button in the panel's header, or
+  F11, gives them the whole window;
+- **the file lists take less room**: the filter hides behind a button, and each half of the working
+  tree has one row of tools;
+- **a history line under the pointer shows its date and time** in place of its age;
+- **another tool committing the file you are looking at** no longer leaves the page empty.
+
+### The details panel's header
+
+- **Who committed the commit**, as git records it — the name and the email — on a line under its
+  subject. When someone else wrote the change (a cherry-pick, a rebase, a merge made on the hosting
+  site), the line adds "· authored by" and the author's name. Its tooltip gives both in full.
+- **When the commit was made**, under that: the author's date and time in full ("Wednesday 4 March
+  2026 at 10:20:30"), the one the history's date column shows, with its age as the tooltip.
+- The uncommitted line shows neither.
+
+### Fullscreen
+
+- **The diffs and the details panel can have the whole window**, for a commit and for the uncommitted
+  work alike. The corners button in the details panel's header, or **F11**, turns it on while a line
+  is selected. The command bar, the search bar, the repository strip, the bands under it and the
+  navigation rail step aside, and come back as they were.
+- **The first file's diff opens** when none is open. With no file picked, the area says "Pick a file
+  in the panel to see its changes. Escape or F11 leaves fullscreen."
+- **Leaving it:**
+  - **Escape** leaves fullscreen and keeps the diff, and the next Escape puts the diff away, as
+    before. A filter box and a dialog keep their own Escape first;
+  - **F11** turns it off again;
+  - the panel's **✕** leaves fullscreen and keeps the line ("Leave fullscreen (Esc)");
+  - **←** (*Back to the history*) leaves it and closes the diff.
+
+  Closing a diff keeps fullscreen, ready for the next file.
+- **Ctrl+F** no longer opens the graph's search bar in fullscreen, where that bar is hidden. In the
+  diff, it still searches the diff.
+
+### The file lists
+
+- **The filter is behind a button.** Every file list in the details panel (a commit's files, and both
+  halves of the working tree) has a funnel button, *Filter the files*, first on its row. It shows the
+  box and puts the caret in it.
+  - Escape clears the text, then puts the box away.
+  - A box put away keeps no filter, so it never hides a file.
+- **One row of tools per half of the working tree.** "Not staged" and "Staged" each have a single row:
+  - their title and summary;
+  - the filter, expand and collapse, list and tree;
+  - their own buttons: *Discard everything*, *Stash all changes*, and *Stage everything* (+) or
+    *Unstage everything* (−).
+
+  Each list gains the height of the bar that went.
+
+### The history's dates
+
+- **With the dates shown as ages** ("3 hours ago"), the line under the pointer shows its date and time
+  instead, in your system's short format (`04.03.2026 10:20` in Swiss French). The age comes back when
+  the pointer leaves. With the dates shown in full, nothing changes on hover.
+
+### Fixes
+
+- **A file committed by another tool while its diff is open** (an editor, a terminal, an AI agent,
+  another client) no longer leaves an empty panel over an empty diff page. The diff is put away, and
+  the history shows the new commit, with no line selected.
+
+### Upgrading from 6.20
+
+- **On Windows, install the 6.21.0 MSI**: `packaging\windows\buildmsi.ps1` builds
+  `artifacts\Enigma.GitClient.6.21.0.msi`, which replaces 6.20.0.
+- **On Linux, run `packaging/linux/install.sh` again.**
+- **No stored format changes.** `settings.json` stays at version 7, `repository-lists.json` at
+  version 1, and the integrations (`host-accounts.json`) and the tokens (`tokens.json`) keep their
+  format. Going back to 6.20 keeps everything.
+- **What now behaves differently:**
+  - the file filter is hidden until you click its button;
+  - *Stage everything* and *Unstage everything* are icon buttons, with the same tooltips, on the row
+    of their list.
+
+### Dependencies
+
+- **xunit.v3 4.0.3 → 4.0.4**, used by the tests only.
+- **The Avalonia set stays at 12.1.4**, with Enigma.Avalonia.Desktop **1.3.0**. Avalonia 12.2.1 is
+  out, but Enigma.Avalonia.Desktop 1.3.0, still the latest, is built against 12.1.4, and the set moves
+  only with it.
+- **Microsoft.Extensions.Hosting, Microsoft.Extensions.Http and
+  System.Security.Cryptography.ProtectedData stay at 10.0.15**: their 11.0.0 belongs to .NET 11 and
+  is not taken. Nothing else is outdated (`dotnet list package --outdated`, 2026-12-08).
+- The installer build still uses Enigma.Msi 1.7.0's worker, on WixSharp_wix4 2.14.2.
+
+### Version
+
+- **6.21.0** is a minor release under Semantic Versioning. It adds the header's committer and date,
+  fullscreen, the hidden filter and the hover date, and keeps every stored format. Core gains
+  `GitSignature.IsSameIdentityAs`. The application's dependencies do not move.
+
 ## 6.20.0 — 2026-11-25
 
 A minor release, made of the fixes from a full review of the code. Most of it is out of sight. It

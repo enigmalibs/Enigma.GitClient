@@ -13,7 +13,8 @@ release.
 
 | Version | Supported          |
 |---------|--------------------|
-| 6.20.x  | :white_check_mark: |
+| 6.21.x  | :white_check_mark: |
+| 6.20.x  | :x:                |
 | 6.19.x  | :x:                |
 | 6.18.x  | :x:                |
 | 6.17.x  | :x:                |

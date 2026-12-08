@@ -11,7 +11,8 @@
 
   <!--
     The page is the graph under the command bar, with the details panel beside it while a line is
-    selected, and a file's diff drawn over the graph when one of the panel's files is picked.
+    selected, and a file's diff drawn over the graph when one of the panel's files is picked. In
+    fullscreen the bars step aside, and the diff area and the panel have the page (FEATURE-272A).
   -->
   <DockPanel Name="PageRoot">
 
@@ -27,6 +28,7 @@
     -->
     <Border DockPanel.Dock="Top"
             Name="CommandBar"
+            IsVisible="{Binding !IsFullscreen}"
             Background="{DynamicResource EnigmaSurfaceBrush}"
             BorderBrush="{DynamicResource EnigmaBorderSubtleBrush}"
             BorderThickness="0,0,0,1"
@@ -316,15 +318,21 @@
       Finding something in the graph: a bar of its own under the command bar, over the whole page as
       that one is, shown while the Search toggle is on (Ctrl+F turns it on and puts the caret in the
       box). The box, what it found and the three buttons sit at its centre. The box is 400 px wide —
-      room for a SHA or a few words — which the window's minimum width always leaves.
+      room for a SHA or a few words — which the window's minimum width always leaves. Fullscreen hides
+      it, and leaves its toggle alone: it is back when fullscreen ends (FEATURE-272A).
     -->
     <Border DockPanel.Dock="Top"
             Name="SearchBar"
             Background="{DynamicResource EnigmaSurfaceBrush}"
             BorderBrush="{DynamicResource EnigmaBorderSubtleBrush}"
             BorderThickness="0,0,0,1"
-            Padding="12,6"
-            IsVisible="{Binding IsSearchBarOpen}">
+            Padding="12,6">
+      <Border.IsVisible>
+        <MultiBinding Converter="{x:Static BoolConverters.And}">
+          <Binding Path="IsSearchBarOpen" />
+          <Binding Path="!IsFullscreen" />
+        </MultiBinding>
+      </Border.IsVisible>
       <StackPanel Name="SearchRow"
                   Orientation="Horizontal"
                   HorizontalAlignment="Center"
@@ -397,24 +405,42 @@
                AutomationProperties.Name="Resize the details panel" />
 
         <DockPanel>
-          <!-- Which line this is, its details, and the way out — on one line, as the diff view's
-               header has them. -->
+          <!-- Which line this is, its details, fullscreen and the way out — on one line, as the diff
+               view's header has them; for a commit, its date and time under its subject (FEATURE-8F0A):
+               the author's date, the one the history's date column shows, with its age as the tip.
+               Between the two, who committed it, and who wrote it when that is someone else, both in
+               full as the tip (FEATURE-A097).
+               In fullscreen the close button leaves fullscreen, and says so (FEATURE-272A). -->
           <Border DockPanel.Dock="Top"
                   Name="DetailsHeader"
                   Background="{DynamicResource EnigmaSurfaceBrush}"
                   BorderBrush="{DynamicResource EnigmaBorderSubtleBrush}"
                   BorderThickness="0,0,0,1"
                   Padding="12,8">
-            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
-              <TextBlock Grid.Column="0"
-                         Name="DetailsSubject"
-                         Text="{Binding DetailsRow.Subject}"
-                         ToolTip.Tip="{Binding DetailsRow.Subject}"
-                         VerticalAlignment="Center"
-                         FontSize="14"
-                         FontWeight="SemiBold"
-                         TextTrimming="CharacterEllipsis"
-                         Foreground="{DynamicResource EnigmaForegroundBrush}" />
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="4">
+              <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="1">
+                <TextBlock Name="DetailsSubject"
+                           Text="{Binding DetailsRow.Subject}"
+                           ToolTip.Tip="{Binding DetailsRow.Subject}"
+                           FontSize="14"
+                           FontWeight="SemiBold"
+                           TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource EnigmaForegroundBrush}" />
+                <TextBlock Name="DetailsCommitter"
+                           Text="{Binding DetailsRow.CommitterText}"
+                           ToolTip.Tip="{Binding DetailsRow.CommitterTooltip}"
+                           IsVisible="{Binding DetailsRow.CommitterText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                           FontSize="12"
+                           TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource EnigmaForegroundBrush}" />
+                <TextBlock Name="DetailsDate"
+                           Text="{Binding DetailsRow.AbsoluteDate}"
+                           ToolTip.Tip="{Binding DetailsRow.RelativeDate}"
+                           IsVisible="{Binding HasDetailsCommit}"
+                           FontSize="12"
+                           TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource EnigmaForegroundSecondaryBrush}" />
+              </StackPanel>
 
               <Button Grid.Column="1"
                       Name="DetailsCommitDetails"
@@ -427,13 +453,29 @@
                 <ei:Icon Kind="Article" Classes="toolbar" />
               </Button>
 
-              <Button Grid.Column="2"
+              <!-- A toggle, framed and sized as the buttons beside it: the corners spread out to go
+                   fullscreen, and come in to leave it. -->
+              <ToggleButton Grid.Column="2"
+                            Name="ToggleFullscreen"
+                            Classes="segment"
+                            Padding="6,5"
+                            VerticalAlignment="Center"
+                            IsChecked="{Binding IsFullscreen, Mode=TwoWay}"
+                            ToolTip.Tip="{Binding FullscreenTip}"
+                            AutomationProperties.Name="Fullscreen">
+                <Panel>
+                  <ei:Icon Kind="CornersOut" Classes="toolbar" IsVisible="{Binding !IsFullscreen}" />
+                  <ei:Icon Kind="CornersIn" Classes="toolbar" IsVisible="{Binding IsFullscreen}" />
+                </Panel>
+              </ToggleButton>
+
+              <Button Grid.Column="3"
                       Name="CloseDetailsPanel"
                       Classes="toolbar"
                       VerticalAlignment="Center"
                       Command="{Binding CloseDetailsPanelCommand}"
-                      ToolTip.Tip="Close the panel"
-                      AutomationProperties.Name="Close the details panel">
+                      ToolTip.Tip="{Binding CloseDetailsPanelTip}"
+                      AutomationProperties.Name="{Binding CloseDetailsPanelName}">
                 <ei:Icon Kind="X" Classes="toolbar" />
               </Button>
             </Grid>
@@ -590,6 +632,18 @@
             </ListBox.ItemsPanel>
 
             <ListBox.Styles>
+              <!-- The line under the pointer shows its date and time instead of its age (FEATURE-8F0A).
+                   Set by styles alone, never locally, or the local value would outrank them. -->
+              <Style Selector="TextBlock.rowhoverdate">
+                <Setter Property="IsVisible" Value="False" />
+              </Style>
+              <Style Selector="ListBoxItem:pointerover TextBlock.rowdate">
+                <Setter Property="IsVisible" Value="False" />
+              </Style>
+              <Style Selector="ListBoxItem:pointerover TextBlock.rowhoverdate">
+                <Setter Property="IsVisible" Value="True" />
+              </Style>
+
               <Style Selector="ListBoxItem">
                 <Setter Property="Padding" Value="0" />
                 <!-- The row's own Grid carries the height, which is a preference — or more, on a line
@@ -970,16 +1024,28 @@
                                Classes="dim" />
                   </StackPanel>
 
+                  <!-- The age, and in its place while the pointer is over the line the date and time
+                       (FEATURE-8F0A): the two share the cell, and the list's styles show one or the
+                       other. -->
                   <Panel Grid.Column="4"
+                         Name="DateCell"
                          Height="{Binding $parent[ListBox].((vm:HistoryPageViewModel)DataContext).RowHeight}"
-                         VerticalAlignment="Top">
+                         VerticalAlignment="Top"
+                         ToolTip.Tip="{Binding DateTooltip}">
                     <TextBlock Width="{Binding $parent[ListBox].((vm:HistoryPageViewModel)DataContext).Columns.DateWidth}"
+                               Name="RowDate"
                                Text="{Binding DateText}"
                                VerticalAlignment="Center"
                                FontSize="12"
                                TextTrimming="CharacterEllipsis"
-                               ToolTip.Tip="{Binding DateTooltip}"
-                               Classes="dim" />
+                               Classes="dim rowdate" />
+                    <TextBlock Width="{Binding $parent[ListBox].((vm:HistoryPageViewModel)DataContext).Columns.DateWidth}"
+                               Name="RowHoverDate"
+                               Text="{Binding HoverDateText}"
+                               VerticalAlignment="Center"
+                               FontSize="12"
+                               TextTrimming="CharacterEllipsis"
+                               Classes="dim rowhoverdate" />
                   </Panel>
 
                   <Panel Grid.Column="5"
@@ -1023,61 +1089,72 @@
         it — a collapsed list is re-measured at nothing and its scroll offset clamped to the top. The
         details panel beside it is not covered: its files are how the reader goes from one diff to the
         next. Bounded by the page, so the patch gets a real viewport and scrolls itself.
+
+        In fullscreen it stays up with no diff open, and invites the reader to pick a file: letting go
+        of one to pick another must not end fullscreen (FEATURE-272A).
       -->
       <Border Name="DiffPage"
-              IsVisible="{Binding IsDiffViewOpen}"
+              IsVisible="{Binding IsDiffAreaShown}"
               Focusable="True"
               Background="{DynamicResource EnigmaBackgroundBrush}">
-        <DockPanel Name="DiffPageBody">
+        <Panel>
+          <controls:EmptyState Name="FullscreenEmpty"
+                               IconKind="FileText"
+                               Title="No file picked"
+                               Message="Pick a file in the panel to see its changes. Escape or F11 leaves fullscreen."
+                               IsVisible="{Binding !IsDiffViewOpen}" />
 
-          <!--
-            The way back to the graph, the way to the commit's details, and which commit this is — on
-            one line. The author, the date, the hash and the description are in the details dialog, as
-            text to select, rather than in a header that grew to four lines for them.
-          -->
-          <Border DockPanel.Dock="Top"
-                  Background="{DynamicResource EnigmaSurfaceBrush}"
-                  BorderBrush="{DynamicResource EnigmaBorderSubtleBrush}"
-                  BorderThickness="0,0,0,1"
-                  Padding="12,8">
-            <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="8">
+          <DockPanel Name="DiffPageBody" IsVisible="{Binding IsDiffViewOpen}">
 
-              <Button Grid.Column="0"
-                      Name="LeaveDiffView"
-                      Classes="toolbar back"
-                      VerticalAlignment="Center"
-                      Command="{Binding CloseDiffViewCommand}"
-                      ToolTip.Tip="Back to the history"
-                      AutomationProperties.Name="Back to the history">
-                <ei:Icon Kind="ArrowLeft" Classes="toolbar" />
-              </Button>
+            <!--
+              The way back to the graph, the way to the commit's details, and which commit this is — on
+              one line. The author, the date, the hash and the description are in the details dialog, as
+              text to select, rather than in a header that grew to four lines for them.
+            -->
+            <Border DockPanel.Dock="Top"
+                    Background="{DynamicResource EnigmaSurfaceBrush}"
+                    BorderBrush="{DynamicResource EnigmaBorderSubtleBrush}"
+                    BorderThickness="0,0,0,1"
+                    Padding="12,8">
+              <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="8">
 
-              <Button Grid.Column="1"
-                      Name="ShowCommitDetails"
-                      Classes="toolbar"
-                      VerticalAlignment="Center"
-                      IsVisible="{Binding HasSelectedCommit}"
-                      Command="{Binding ShowCommitDetailsCommand}"
-                      ToolTip.Tip="Commit details"
-                      AutomationProperties.Name="Show the commit's details">
-                <ei:Icon Kind="Article" Classes="toolbar" />
-              </Button>
+                <Button Grid.Column="0"
+                        Name="LeaveDiffView"
+                        Classes="toolbar back"
+                        VerticalAlignment="Center"
+                        Command="{Binding CloseDiffViewCommand}"
+                        ToolTip.Tip="Back to the history"
+                        AutomationProperties.Name="Back to the history">
+                  <ei:Icon Kind="ArrowLeft" Classes="toolbar" />
+                </Button>
 
-              <TextBlock Grid.Column="2"
-                         Name="DiffSubject"
-                         Text="{Binding SelectedSubject}"
-                         ToolTip.Tip="{Binding SelectedSubject}"
-                         VerticalAlignment="Center"
-                         Margin="4,0,0,0"
-                         FontSize="14"
-                         FontWeight="SemiBold"
-                         TextTrimming="CharacterEllipsis"
-                         Foreground="{DynamicResource EnigmaForegroundBrush}" />
-            </Grid>
-          </Border>
+                <Button Grid.Column="1"
+                        Name="ShowCommitDetails"
+                        Classes="toolbar"
+                        VerticalAlignment="Center"
+                        IsVisible="{Binding HasSelectedCommit}"
+                        Command="{Binding ShowCommitDetailsCommand}"
+                        ToolTip.Tip="Commit details"
+                        AutomationProperties.Name="Show the commit's details">
+                  <ei:Icon Kind="Article" Classes="toolbar" />
+                </Button>
 
-          <panels:DiffViewerView DataContext="{Binding Diff}" />
-        </DockPanel>
+                <TextBlock Grid.Column="2"
+                           Name="DiffSubject"
+                           Text="{Binding SelectedSubject}"
+                           ToolTip.Tip="{Binding SelectedSubject}"
+                           VerticalAlignment="Center"
+                           Margin="4,0,0,0"
+                           FontSize="14"
+                           FontWeight="SemiBold"
+                           TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource EnigmaForegroundBrush}" />
+              </Grid>
+            </Border>
+
+            <panels:DiffViewerView DataContext="{Binding Diff}" />
+          </DockPanel>
+        </Panel>
       </Border>
     </Panel>
   </DockPanel>

@@ -29,10 +29,20 @@ public partial class MainWindow : Window, IHostWindow, IToolDialogHostWindow
         SizeChanged += (_, e) =>
         {
             SizeToolDialog(e.NewSize);
-            InfoBarPlacement.Place(HostInfoBar, e.NewSize.Width, NavigationRail.PaneSize);
+            PlaceInfoBar(e.NewSize.Width);
         };
         SizeToolDialog(new Size(Width, Height));
-        InfoBarPlacement.Place(HostInfoBar, Width, NavigationRail.PaneSize);
+        PlaceInfoBar(Width);
+
+        // The rail steps aside in fullscreen (FEATURE-272A): the bar follows it to the window's edge,
+        // and back.
+        NavigationRail.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty)
+            {
+                PlaceInfoBar(Bounds.Width > 0 ? Bounds.Width : Width);
+            }
+        };
 
         // Every dialog opens with the focus inside it, and gives it back as it closes.
         DialogFocus.Attach(HostDialog);
@@ -61,6 +71,14 @@ public partial class MainWindow : Window, IHostWindow, IToolDialogHostWindow
         ToolDialog.DialogHeight = size.Height;
         ToolDialog.DialogMaxHeight = size.Height;
     }
+
+    /// <summary>
+    /// Sizes the info bar for the window and puts it right of the rail — or at the window's edge while
+    /// the rail is hidden.
+    /// </summary>
+    /// <param name="windowWidth">The window's width.</param>
+    private void PlaceInfoBar(double windowWidth)
+        => InfoBarPlacement.Place(HostInfoBar, windowWidth, NavigationRail.IsVisible ? NavigationRail.PaneSize : 0);
 
     /// <inheritdoc />
     ContentDialog IHostWindow.DialogHost => HostDialog;

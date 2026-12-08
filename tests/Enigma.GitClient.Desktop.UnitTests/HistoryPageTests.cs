@@ -3463,9 +3463,12 @@ public sealed class HistoryPageTests
             window.UpdateLayout();
             Dispatcher.UIThread.RunJobs();
 
-            // The details panel's file filter is the control most likely to have the focus, and a
-            // TextBox is exactly the kind of control that swallows a key it is offered.
-            TextBox filter = view.FindControl<Border>("DetailsPanel")!.GetVisualDescendants().OfType<TextBox>().First();
+            // The details panel's filter toggle: where the focus is left when the filter box is put
+            // away. The box itself answers Escape first — its text, then the box — and only then is
+            // the key the page's (FEATURE-8F0A, FileFilterTests).
+            global::Avalonia.Controls.Primitives.ToggleButton filter = view
+                .FindControl<Views.Panels.ChangedFilesPanelView>("DetailsFiles")!
+                .FindControl<global::Avalonia.Controls.Primitives.ToggleButton>("ToggleFilter")!;
             filter.Focus();
             Dispatcher.UIThread.RunJobs();
 

@@ -26,247 +26,255 @@
   <Panel>
     <DockPanel>
 
-      <!-- Repository strip: which repository is open, and where HEAD is. Its commands are on the
-           History page's command bar, under it. -->
-      <Border DockPanel.Dock="Top"
-              Name="RepositoryStrip"
-              Background="{DynamicResource EnigmaSurfaceBrush}"
-              BorderBrush="{DynamicResource EnigmaBorderSubtleBrush}"
-              BorderThickness="0,0,0,1"
-              Padding="12,8">
-        <StackPanel Orientation="Horizontal" Spacing="10">
-          <ei:Icon Name="RepositoryIcon" Kind="Folder" Classes="title" VerticalAlignment="Center"
-                   Foreground="{DynamicResource EnigmaForegroundSecondaryBrush}" />
-          <TextBlock Name="RepositoryTitle"
-                     Text="{Binding RepositoryName}"
-                     ToolTip.Tip="{Binding RepositoryPath}"
-                     VerticalAlignment="Center"
-                     FontSize="18"
-                     FontWeight="SemiBold"
-                     Foreground="{DynamicResource EnigmaForegroundBrush}" />
+      <!--
+        The strip and the bands under it, stacked at the top of the window. All of them step aside while
+        the history's diffs and details panel are in fullscreen, and come back as they were when it ends
+        (FEATURE-272A); each band keeps its own reason to show.
+      -->
+      <StackPanel DockPanel.Dock="Top"
+                  Name="WindowBands"
+                  IsVisible="{Binding !IsFullscreen}">
 
-          <!-- A linked worktree says whose it is. The border catches the pointer for the tip: an
-               icon alone is hit only where it has ink. -->
-          <Border Name="LinkedWorktreeMark"
-                  Background="Transparent"
-                  VerticalAlignment="Center"
-                  IsVisible="{Binding IsLinkedWorktree}"
-                  ToolTip.Tip="{Binding LinkedWorktreeTip}"
-                  AutomationProperties.Name="{Binding LinkedWorktreeTip}">
-            <ei:Icon Kind="Tree" Classes="title"
+        <!-- Repository strip: which repository is open, and where HEAD is. Its commands are on the
+             History page's command bar, under it. -->
+        <Border Name="RepositoryStrip"
+                Background="{DynamicResource EnigmaSurfaceBrush}"
+                BorderBrush="{DynamicResource EnigmaBorderSubtleBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="12,8">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <ei:Icon Name="RepositoryIcon" Kind="Folder" Classes="title" VerticalAlignment="Center"
                      Foreground="{DynamicResource EnigmaForegroundSecondaryBrush}" />
-          </Border>
-
-          <!-- A submodule says whose it is, as a linked worktree does (FEATURE-6693). -->
-          <Border Name="SubmoduleMark"
-                  Background="Transparent"
-                  VerticalAlignment="Center"
-                  IsVisible="{Binding SubmoduleWindow.IsSubmodule}"
-                  ToolTip.Tip="{Binding SubmoduleWindow.MarkTip}"
-                  AutomationProperties.Name="{Binding SubmoduleWindow.MarkTip}">
-            <ei:Icon Kind="Package" Classes="title"
-                     Foreground="{DynamicResource EnigmaForegroundSecondaryBrush}" />
-          </Border>
-
-          <!-- The checked-out branch, drawn by the badge the history draws it with: the same blue,
-               the same white, the same size — one control, so the two cannot drift apart. -->
-          <gitcontrols:RefBadge Name="HeadBadge"
-                                Kind="LocalBranch"
-                                IsCurrent="True"
-                                Text="{Binding HeadDisplayName}"
-                                IsVisible="{Binding IsOnBranch}" />
-
-          <!-- A detached HEAD is on no branch, so it gets no branch's badge: it says where it is, in
-               the colour of something to sort out. -->
-          <Border Name="DetachedHeadPill"
-                  Classes="pill"
-                  Background="{DynamicResource EnigmaWarningBackgroundBrush}"
-                  BorderBrush="{DynamicResource EnigmaWarningBorderBrush}"
-                  BorderThickness="1"
-                  IsVisible="{Binding IsHeadDetached}">
-            <TextBlock Text="{Binding HeadDisplayName}"
-                       FontSize="13"
-                       Foreground="{DynamicResource EnigmaForegroundBrush}" />
-          </Border>
-        </StackPanel>
-      </Border>
-
-      <!-- Operation banner: shown only while the repository is mid-merge, mid-revert and so on. -->
-      <Border DockPanel.Dock="Top"
-              Background="{DynamicResource EnigmaWarningBackgroundBrush}"
-              BorderBrush="{DynamicResource EnigmaWarningBorderBrush}"
-              BorderThickness="0,0,0,1"
-              Padding="12,8"
-              IsVisible="{Binding HasOperationInProgress}">
-        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-          <ei:Icon Grid.Column="0" Kind="Warning" Classes="row" VerticalAlignment="Center"
-                   Foreground="{DynamicResource EnigmaWarningBrush}" />
-          <TextBlock Grid.Column="1"
-                     Text="{Binding OperationDescription}"
-                     VerticalAlignment="Center"
-                     TextWrapping="Wrap"
-                     Foreground="{DynamicResource EnigmaForegroundBrush}" />
-
-          <!-- Everything a merge in progress can lead to, where the merge is announced: how far it
-               has got, the page that gets it further, and its two endings. -->
-          <StackPanel Grid.Column="2"
-                      Orientation="Horizontal"
-                      Spacing="6"
-                      IsVisible="{Binding IsMergeInProgress}">
-
-            <TextBlock Text="{Binding Conflicts.Progress}"
+            <TextBlock Name="RepositoryTitle"
+                       Text="{Binding RepositoryName}"
+                       ToolTip.Tip="{Binding RepositoryPath}"
                        VerticalAlignment="Center"
-                       FontSize="12"
-                       Margin="0,0,4,0"
+                       FontSize="18"
+                       FontWeight="SemiBold"
                        Foreground="{DynamicResource EnigmaForegroundBrush}" />
 
-            <Button Classes="toolbar"
-                    Command="{Binding ResolveConflictsCommand}"
-                    ToolTip.Tip="Open the page that resolves the conflicts"
-                    AutomationProperties.Name="Resolve the conflicts">
-              <TextBlock Text="Resolve conflicts" FontSize="12" />
-            </Button>
+            <!-- A linked worktree says whose it is. The border catches the pointer for the tip: an
+                 icon alone is hit only where it has ink. -->
+            <Border Name="LinkedWorktreeMark"
+                    Background="Transparent"
+                    VerticalAlignment="Center"
+                    IsVisible="{Binding IsLinkedWorktree}"
+                    ToolTip.Tip="{Binding LinkedWorktreeTip}"
+                    AutomationProperties.Name="{Binding LinkedWorktreeTip}">
+              <ei:Icon Kind="Tree" Classes="title"
+                       Foreground="{DynamicResource EnigmaForegroundSecondaryBrush}" />
+            </Border>
 
-            <Button Classes="toolbar"
-                    Command="{Binding AbortMergeCommand}"
-                    ToolTip.Tip="Put the repository back as it was before the merge"
-                    AutomationProperties.Name="Abandon the merge">
-              <TextBlock Text="Abandon the merge" FontSize="12" />
-            </Button>
+            <!-- A submodule says whose it is, as a linked worktree does (FEATURE-6693). -->
+            <Border Name="SubmoduleMark"
+                    Background="Transparent"
+                    VerticalAlignment="Center"
+                    IsVisible="{Binding SubmoduleWindow.IsSubmodule}"
+                    ToolTip.Tip="{Binding SubmoduleWindow.MarkTip}"
+                    AutomationProperties.Name="{Binding SubmoduleWindow.MarkTip}">
+              <ei:Icon Kind="Package" Classes="title"
+                       Foreground="{DynamicResource EnigmaForegroundSecondaryBrush}" />
+            </Border>
 
-            <!-- Enabled only once every conflict is resolved, which is what makes the count above
-                 it worth reading. -->
-            <Button Classes="accent"
-                    Command="{Binding Conflicts.CommitMergeCommand}"
-                    ToolTip.Tip="Record the merge commit"
-                    AutomationProperties.Name="Commit the merge">
-              <TextBlock Text="Commit the merge" FontSize="12" />
-            </Button>
+            <!-- The checked-out branch, drawn by the badge the history draws it with: the same blue,
+                 the same white, the same size — one control, so the two cannot drift apart. -->
+            <gitcontrols:RefBadge Name="HeadBadge"
+                                  Kind="LocalBranch"
+                                  IsCurrent="True"
+                                  Text="{Binding HeadDisplayName}"
+                                  IsVisible="{Binding IsOnBranch}" />
+
+            <!-- A detached HEAD is on no branch, so it gets no branch's badge: it says where it is, in
+                 the colour of something to sort out. -->
+            <Border Name="DetachedHeadPill"
+                    Classes="pill"
+                    Background="{DynamicResource EnigmaWarningBackgroundBrush}"
+                    BorderBrush="{DynamicResource EnigmaWarningBorderBrush}"
+                    BorderThickness="1"
+                    IsVisible="{Binding IsHeadDetached}">
+              <TextBlock Text="{Binding HeadDisplayName}"
+                         FontSize="13"
+                         Foreground="{DynamicResource EnigmaForegroundBrush}" />
+            </Border>
           </StackPanel>
-        </Grid>
-      </Border>
+        </Border>
 
-      <!-- git signed in on its own because an integration's stored token could not be read: said once,
-           with the way out, rather than leaving git's own prompt unexplained (BUG-3024). -->
-      <Border Name="SignInNoticeBand"
-              DockPanel.Dock="Top"
-              Background="{DynamicResource EnigmaWarningBackgroundBrush}"
-              BorderBrush="{DynamicResource EnigmaWarningBorderBrush}"
-              BorderThickness="0,0,0,1"
-              Padding="12,8"
-              IsVisible="{Binding SignInNotice.IsVisible}">
-        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-          <ei:Icon Grid.Column="0" Kind="Key" Classes="row" VerticalAlignment="Center"
-                   Foreground="{DynamicResource EnigmaWarningBrush}" />
-          <TextBlock Grid.Column="1"
-                     Text="{Binding SignInNotice.Message}"
-                     VerticalAlignment="Center"
-                     TextWrapping="Wrap"
-                     Foreground="{DynamicResource EnigmaForegroundBrush}" />
+        <!-- Operation banner: shown only while the repository is mid-merge, mid-revert and so on. -->
+        <Border Name="OperationBand"
+                Background="{DynamicResource EnigmaWarningBackgroundBrush}"
+                BorderBrush="{DynamicResource EnigmaWarningBorderBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="12,8"
+                IsVisible="{Binding HasOperationInProgress}">
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+            <ei:Icon Grid.Column="0" Kind="Warning" Classes="row" VerticalAlignment="Center"
+                     Foreground="{DynamicResource EnigmaWarningBrush}" />
+            <TextBlock Grid.Column="1"
+                       Text="{Binding OperationDescription}"
+                       VerticalAlignment="Center"
+                       TextWrapping="Wrap"
+                       Foreground="{DynamicResource EnigmaForegroundBrush}" />
 
-          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
-            <Button Classes="toolbar"
-                    Command="{Binding SignInNotice.ResetCommand}"
-                    IsVisible="{Binding SignInNotice.OffersReset}"
-                    ToolTip.Tip="Delete every stored token, so each integration can be given its token again"
-                    AutomationProperties.Name="Reset stored tokens">
-              <TextBlock Text="Reset stored tokens" FontSize="12" />
-            </Button>
-            <Button Classes="toolbar"
-                    Command="{Binding SignInNotice.OpenProfilesCommand}"
-                    ToolTip.Tip="Open the Profiles page, where an integration's token is replaced"
-                    AutomationProperties.Name="Open the Profiles page">
-              <TextBlock Text="Open Profiles" FontSize="12" />
-            </Button>
-            <Button Classes="toolbar"
-                    Command="{Binding SignInNotice.DismissCommand}"
-                    ToolTip.Tip="Put this notice away for the rest of the session"
-                    AutomationProperties.Name="Dismiss the notice">
-              <ei:Icon Kind="X" Classes="toolbar" />
-            </Button>
-          </StackPanel>
-        </Grid>
-      </Border>
+            <!-- Everything a merge in progress can lead to, where the merge is announced: how far it
+                 has got, the page that gets it further, and its two endings. -->
+            <StackPanel Grid.Column="2"
+                        Orientation="Horizontal"
+                        Spacing="6"
+                        IsVisible="{Binding IsMergeInProgress}">
 
-      <!-- Submodules not downloaded, or behind the commit the repository expects, whatever the cause:
-           the folder a later commit would record again. New commits and another line are work in
-           progress, and do not raise it (FEATURE-6693). -->
-      <Border Name="SubmoduleNoticeBand"
-              DockPanel.Dock="Top"
-              Background="{DynamicResource EnigmaWarningBackgroundBrush}"
-              BorderBrush="{DynamicResource EnigmaWarningBorderBrush}"
-              BorderThickness="0,0,0,1"
-              Padding="12,8"
-              IsVisible="{Binding SubmoduleNotice.IsVisible}">
-        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-          <ei:Icon Grid.Column="0" Kind="Package" Classes="row" VerticalAlignment="Center"
-                   Foreground="{DynamicResource EnigmaWarningBrush}" />
-          <TextBlock Grid.Column="1"
-                     Text="{Binding SubmoduleNotice.Message}"
-                     ToolTip.Tip="{Binding SubmoduleNotice.Details}"
-                     VerticalAlignment="Center"
-                     TextWrapping="Wrap"
-                     Foreground="{DynamicResource EnigmaForegroundBrush}" />
+              <TextBlock Text="{Binding Conflicts.Progress}"
+                         VerticalAlignment="Center"
+                         FontSize="12"
+                         Margin="0,0,4,0"
+                         Foreground="{DynamicResource EnigmaForegroundBrush}" />
 
-          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
-            <Button Classes="toolbar"
-                    Name="UpdateSubmodulesFromBand"
-                    Command="{Binding SubmoduleNotice.UpdateCommand}"
-                    ToolTip.Tip="Put them on the commits this repository expects, downloading the ones that are not; one with uncommitted changes is left where it is"
-                    AutomationProperties.Name="Update the submodules">
-              <TextBlock Text="Update" FontSize="12" />
-            </Button>
-            <Button Classes="toolbar"
-                    Name="OpenSubmodulesFromBand"
-                    Command="{Binding SubmoduleNotice.OpenSubmodulesCommand}"
-                    ToolTip.Tip="Open the Submodules dialog"
-                    AutomationProperties.Name="Open the submodules">
-              <TextBlock Text="Submodules…" FontSize="12" />
-            </Button>
-          </StackPanel>
-        </Grid>
-      </Border>
+              <Button Classes="toolbar"
+                      Command="{Binding ResolveConflictsCommand}"
+                      ToolTip.Tip="Open the page that resolves the conflicts"
+                      AutomationProperties.Name="Resolve the conflicts">
+                <TextBlock Text="Resolve conflicts" FontSize="12" />
+              </Button>
 
-      <!-- A submodule's window on no branch, as every update leaves it: a commit made there belongs to
-           no branch, and the next update leaves it behind. Never shown for anything but a submodule. -->
-      <Border Name="SubmoduleDetachedBand"
-              DockPanel.Dock="Top"
-              Background="{DynamicResource EnigmaWarningBackgroundBrush}"
-              BorderBrush="{DynamicResource EnigmaWarningBorderBrush}"
-              BorderThickness="0,0,0,1"
-              Padding="12,8"
-              IsVisible="{Binding SubmoduleWindow.IsDetachedBandVisible}">
-        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-          <ei:Icon Grid.Column="0" Kind="GitBranch" Classes="row" VerticalAlignment="Center"
-                   Foreground="{DynamicResource EnigmaWarningBrush}" />
-          <TextBlock Grid.Column="1"
-                     Text="{Binding SubmoduleWindow.DetachedMessage}"
-                     VerticalAlignment="Center"
-                     TextWrapping="Wrap"
-                     Foreground="{DynamicResource EnigmaForegroundBrush}" />
+              <Button Classes="toolbar"
+                      Command="{Binding AbortMergeCommand}"
+                      ToolTip.Tip="Put the repository back as it was before the merge"
+                      AutomationProperties.Name="Abandon the merge">
+                <TextBlock Text="Abandon the merge" FontSize="12" />
+              </Button>
 
-          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
-            <Button Classes="toolbar"
-                    Name="CheckoutBranchAtHead"
-                    Command="{Binding SubmoduleWindow.CheckoutBranchCommand}"
-                    IsVisible="{Binding SubmoduleWindow.OffersCheckout}"
-                    ToolTip.Tip="Check out the branch already at this commit"
-                    AutomationProperties.Name="{Binding SubmoduleWindow.CheckoutBranchHeader}">
-              <TextBlock Text="{Binding SubmoduleWindow.CheckoutBranchHeader}" FontSize="12" />
-            </Button>
-            <Button Classes="toolbar"
-                    Name="CreateBranchAtHead"
-                    Command="{Binding SubmoduleWindow.CreateBranchCommand}"
-                    ToolTip.Tip="Create a branch at this commit and check it out"
-                    AutomationProperties.Name="Create a branch">
-              <TextBlock Text="Create a branch…" FontSize="12" />
-            </Button>
-          </StackPanel>
-        </Grid>
-      </Border>
+              <!-- Enabled only once every conflict is resolved, which is what makes the count above
+                   it worth reading. -->
+              <Button Classes="accent"
+                      Command="{Binding Conflicts.CommitMergeCommand}"
+                      ToolTip.Tip="Record the merge commit"
+                      AutomationProperties.Name="Commit the merge">
+                <TextBlock Text="Commit the merge" FontSize="12" />
+              </Button>
+            </StackPanel>
+          </Grid>
+        </Border>
 
+        <!-- git signed in on its own because an integration's stored token could not be read: said once,
+             with the way out, rather than leaving git's own prompt unexplained (BUG-3024). -->
+        <Border Name="SignInNoticeBand"
+                Background="{DynamicResource EnigmaWarningBackgroundBrush}"
+                BorderBrush="{DynamicResource EnigmaWarningBorderBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="12,8"
+                IsVisible="{Binding SignInNotice.IsVisible}">
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+            <ei:Icon Grid.Column="0" Kind="Key" Classes="row" VerticalAlignment="Center"
+                     Foreground="{DynamicResource EnigmaWarningBrush}" />
+            <TextBlock Grid.Column="1"
+                       Text="{Binding SignInNotice.Message}"
+                       VerticalAlignment="Center"
+                       TextWrapping="Wrap"
+                       Foreground="{DynamicResource EnigmaForegroundBrush}" />
+
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+              <Button Classes="toolbar"
+                      Command="{Binding SignInNotice.ResetCommand}"
+                      IsVisible="{Binding SignInNotice.OffersReset}"
+                      ToolTip.Tip="Delete every stored token, so each integration can be given its token again"
+                      AutomationProperties.Name="Reset stored tokens">
+                <TextBlock Text="Reset stored tokens" FontSize="12" />
+              </Button>
+              <Button Classes="toolbar"
+                      Command="{Binding SignInNotice.OpenProfilesCommand}"
+                      ToolTip.Tip="Open the Profiles page, where an integration's token is replaced"
+                      AutomationProperties.Name="Open the Profiles page">
+                <TextBlock Text="Open Profiles" FontSize="12" />
+              </Button>
+              <Button Classes="toolbar"
+                      Command="{Binding SignInNotice.DismissCommand}"
+                      ToolTip.Tip="Put this notice away for the rest of the session"
+                      AutomationProperties.Name="Dismiss the notice">
+                <ei:Icon Kind="X" Classes="toolbar" />
+              </Button>
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <!-- Submodules not downloaded, or behind the commit the repository expects, whatever the cause:
+             the folder a later commit would record again. New commits and another line are work in
+             progress, and do not raise it (FEATURE-6693). -->
+        <Border Name="SubmoduleNoticeBand"
+                Background="{DynamicResource EnigmaWarningBackgroundBrush}"
+                BorderBrush="{DynamicResource EnigmaWarningBorderBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="12,8"
+                IsVisible="{Binding SubmoduleNotice.IsVisible}">
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+            <ei:Icon Grid.Column="0" Kind="Package" Classes="row" VerticalAlignment="Center"
+                     Foreground="{DynamicResource EnigmaWarningBrush}" />
+            <TextBlock Grid.Column="1"
+                       Text="{Binding SubmoduleNotice.Message}"
+                       ToolTip.Tip="{Binding SubmoduleNotice.Details}"
+                       VerticalAlignment="Center"
+                       TextWrapping="Wrap"
+                       Foreground="{DynamicResource EnigmaForegroundBrush}" />
+
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+              <Button Classes="toolbar"
+                      Name="UpdateSubmodulesFromBand"
+                      Command="{Binding SubmoduleNotice.UpdateCommand}"
+                      ToolTip.Tip="Put them on the commits this repository expects, downloading the ones that are not; one with uncommitted changes is left where it is"
+                      AutomationProperties.Name="Update the submodules">
+                <TextBlock Text="Update" FontSize="12" />
+              </Button>
+              <Button Classes="toolbar"
+                      Name="OpenSubmodulesFromBand"
+                      Command="{Binding SubmoduleNotice.OpenSubmodulesCommand}"
+                      ToolTip.Tip="Open the Submodules dialog"
+                      AutomationProperties.Name="Open the submodules">
+                <TextBlock Text="Submodules…" FontSize="12" />
+              </Button>
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <!-- A submodule's window on no branch, as every update leaves it: a commit made there belongs to
+             no branch, and the next update leaves it behind. Never shown for anything but a submodule. -->
+        <Border Name="SubmoduleDetachedBand"
+                Background="{DynamicResource EnigmaWarningBackgroundBrush}"
+                BorderBrush="{DynamicResource EnigmaWarningBorderBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="12,8"
+                IsVisible="{Binding SubmoduleWindow.IsDetachedBandVisible}">
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+            <ei:Icon Grid.Column="0" Kind="GitBranch" Classes="row" VerticalAlignment="Center"
+                     Foreground="{DynamicResource EnigmaWarningBrush}" />
+            <TextBlock Grid.Column="1"
+                       Text="{Binding SubmoduleWindow.DetachedMessage}"
+                       VerticalAlignment="Center"
+                       TextWrapping="Wrap"
+                       Foreground="{DynamicResource EnigmaForegroundBrush}" />
+
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+              <Button Classes="toolbar"
+                      Name="CheckoutBranchAtHead"
+                      Command="{Binding SubmoduleWindow.CheckoutBranchCommand}"
+                      IsVisible="{Binding SubmoduleWindow.OffersCheckout}"
+                      ToolTip.Tip="Check out the branch already at this commit"
+                      AutomationProperties.Name="{Binding SubmoduleWindow.CheckoutBranchHeader}">
+                <TextBlock Text="{Binding SubmoduleWindow.CheckoutBranchHeader}" FontSize="12" />
+              </Button>
+              <Button Classes="toolbar"
+                      Name="CreateBranchAtHead"
+                      Command="{Binding SubmoduleWindow.CreateBranchCommand}"
+                      ToolTip.Tip="Create a branch at this commit and check it out"
+                      AutomationProperties.Name="Create a branch">
+                <TextBlock Text="Create a branch…" FontSize="12" />
+              </Button>
+            </StackPanel>
+          </Grid>
+        </Border>
+      </StackPanel>
+
+      <!-- The rail steps aside in fullscreen too (FEATURE-272A). -->
       <nav:NavigationView x:Name="NavigationRail"
                           DockPanel.Dock="Left"
+                          IsVisible="{Binding !IsFullscreen}"
                           Items="{Binding Navigation.Items}"
                           FooterItems="{Binding Navigation.FooterItems}"
                           SelectedItem="{Binding Navigation.SelectedItem, Mode=TwoWay}"
@@ -296,8 +304,9 @@
 
     <!-- The three overlay hosts must be the last children of the root panel. At most 640 high, as
          Enigma.MarkdownEditor's: the About dialog's icon, build and credits fit without scrolling.
-         The info bar sits in the bottom-left corner, right of the rail; its width and its offset are
-         set from the window in code-behind (InfoBarPlacement). -->
+         The info bar sits in the bottom-left corner, right of the rail — at the window's edge while
+         the rail is hidden; its width and its offset are set from the window in code-behind
+         (InfoBarPlacement). -->
     <contentDialog:ContentDialog x:Name="HostDialog"
                                  DialogMinWidth="380"
                                  DialogMaxWidth="720"
