@@ -208,6 +208,50 @@
   </Style>
 
   <!--
+    The action a row of tools is there for — stage everything, unstage everything — in the same blue
+    with a white glyph, so it is the first thing the eye finds on its row. Not `Button.accent`: that is
+    the labelled button a page has exactly one of (there, Commit), with a label's padding and weight.
+    This is an icon among a row's icons, the size of its neighbours, and a page has one per row.
+
+    Blue only while it can be pressed. Disabled, it is the ordinary disabled toolbar button, as the red
+    one is further down: a blue button that does nothing would draw the eye to nothing. After the
+    toolbar's own states for the same reason as the way back.
+  -->
+  <Style Selector="Button.toolbar.primary">
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource ActionAccentForegroundBrush}" />
+  </Style>
+
+  <Style Selector="Button.toolbar.primary /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource ActionAccentBrush}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource ActionAccentForegroundBrush}" />
+  </Style>
+
+  <Style Selector="Button.toolbar.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource ActionAccentHoverBrush}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource ActionAccentForegroundBrush}" />
+  </Style>
+
+  <Style Selector="Button.toolbar.primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource ActionAccentPressedBrush}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource ActionAccentForegroundBrush}" />
+  </Style>
+
+  <Style Selector="Button.toolbar.primary:disabled">
+    <Setter Property="Foreground" Value="{DynamicResource EnigmaForegroundSecondaryBrush}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+
+  <Style Selector="Button.toolbar.primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource EnigmaForegroundSecondaryBrush}" />
+  </Style>
+
+  <!--
     A toolbar button on a line of a list or a tree is a row's own action (see below), and a frame
     around it on every row of a list is noise: there it is its glyph alone, as it always was, with
     the padding it always had.

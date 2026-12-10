@@ -479,7 +479,7 @@ completion records live in `docs/done/<ID>.md`.
 | FEATURE-4609     | Rename a branch on its remote too        | DONE      | docs/plan/FEATURE-4609.md     |
 | - PHASE01        | Atomic rename on the remote, in Core     | DONE      | (in FEATURE-4609.md)          |
 | - PHASE02        | Rename dialog offers the remote          | DONE      | (in FEATURE-4609.md)          |
-| FEATURE-9C35     | Blue stage-all and unstage-all buttons   | TODO      | docs/plan/FEATURE-9C35.md     |
+| FEATURE-9C35     | Blue stage-all and unstage-all buttons   | DONE      | docs/plan/FEATURE-9C35.md     |
 
 > `BUG-6EAA` abandoned at the user's request: out of the run's scope. Its unverified work (a Windows retry in
 > `AtomicFile`, Windows-safe App test cleanup) is on the unmerged branch `bugfix/bug-6eaa-windows-test-suite`.

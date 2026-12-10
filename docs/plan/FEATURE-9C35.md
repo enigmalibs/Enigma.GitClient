@@ -1,6 +1,6 @@
 # FEATURE-9C35 — Blue stage-all and unstage-all buttons
 
-**Status:** TODO
+**Status:** DONE
 **Type:** FEATURE
 **Branch:** `feature/feature-9c35-blue-stage-buttons`
 **Run:** bugfix/2026-12-09-rename-pills-stage-buttons
