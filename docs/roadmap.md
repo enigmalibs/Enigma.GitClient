@@ -475,7 +475,7 @@ completion records live in `docs/done/<ID>.md`.
 | - PHASE01        | Command bar tests skip hidden buttons    | DONE      | (in BUG-9A3A.md)              |
 | - PHASE02        | Dialog test uses a name no OS allows     | DONE      | (in BUG-9A3A.md)              |
 | - PHASE03        | Watcher test reads the watch's failures  | DONE      | (in BUG-9A3A.md)              |
-| BUG-2340         | Push re-tracks a gone upstream           | TODO      | docs/plan/BUG-2340.md         |
+| BUG-2340         | Push re-tracks a gone upstream           | DONE      | docs/plan/BUG-2340.md         |
 | FEATURE-4609     | Rename a branch on its remote too        | TODO      | docs/plan/FEATURE-4609.md     |
 | - PHASE01        | Atomic rename on the remote, in Core     | TODO      | (in FEATURE-4609.md)          |
 | - PHASE02        | Rename dialog offers the remote          | TODO      | (in FEATURE-4609.md)          |

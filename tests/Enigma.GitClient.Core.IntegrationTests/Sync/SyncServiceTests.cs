@@ -420,6 +420,61 @@ public sealed class SyncServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task PushAsync_ARenamedBranchWhoseOldNameLeftTheRemote_FollowsItsNewNameOncePushed()
+    {
+        // BUG-2340: pushed, renamed here, then its old name deleted from the remote.
+        await _local.GitAsync("checkout", "-b", "old");
+        await _local.CommitFileAsync("src/old.txt", "old\n", "Work on the branch");
+        await _local.GitAsync("push", "--set-upstream", "origin", "old");
+        await _local.GitAsync("branch", "-m", "old", "new");
+        await _local.GitAsync("push", "origin", "--delete", "old");
+
+        GitBranch renamed = (await RefsAsync()).LocalBranches.Single(branch => branch.ShortName == "new");
+
+        // git moved the old name's settings along with the branch: it still follows a name that is gone.
+        Assert.Equal("origin/old", renamed.UpstreamShortName);
+        Assert.True(renamed.Tracking.IsUpstreamGone);
+
+        await Sync.PushAsync(
+            _handle,
+            PushRequest.ForBranch("new", renamed),
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        GitBranch pushed = (await RefsAsync()).LocalBranches.Single(branch => branch.ShortName == "new");
+
+        Assert.Equal("origin/new", pushed.UpstreamShortName);
+        Assert.False(pushed.Tracking.IsUpstreamGone);
+        Assert.True(pushed.Tracking.IsSynchronised);
+
+        string[] published = ["main", "new"];
+        Assert.Equal(published, await _origin.GitLinesAsync("for-each-ref", "--format=%(refname:short)", "refs/heads/"));
+    }
+
+    [Fact]
+    public async Task PushAsync_ABranchThatFollowsAnotherName_IsPushedUnderItsOwnAndKeepsItsUpstream()
+    {
+        // An upstream the remote still has was chosen by someone: the ordinary push leaves it alone.
+        await _local.GitAsync("checkout", "-b", "topic");
+        await _local.CommitFileAsync("src/topic.txt", "topic\n", "Work on the topic branch");
+        await _local.GitAsync("branch", "--set-upstream-to=origin/main", "topic");
+
+        GitBranch topic = (await RefsAsync()).LocalBranches.Single(branch => branch.ShortName == "topic");
+
+        await Sync.PushAsync(
+            _handle,
+            PushRequest.ForBranch("topic", topic),
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            "origin/main",
+            (await RefsAsync()).LocalBranches.Single(branch => branch.ShortName == "topic").UpstreamShortName);
+
+        Assert.Contains(
+            "topic",
+            await _origin.GitLinesAsync("for-each-ref", "--format=%(refname:short)", "refs/heads/"));
+    }
+
+    [Fact]
     public async Task PushAsync_IsRejectedWhenTheRemoteHasCommitsItWouldDrop()
     {
         TemporaryRepository other = await BuildSecondCloneAsync();
