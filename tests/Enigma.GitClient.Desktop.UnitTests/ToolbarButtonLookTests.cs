@@ -312,6 +312,96 @@ public sealed class ToolbarButtonLookTests
     }
 
     [Fact]
+    public void APrimaryButton_IsBlueWithAWhiteGlyph_AndPlainWhenItCannotBePressed()
+    {
+        _fixture.Run(() =>
+        {
+            Icon icon = new() { Kind = PhosphorIcon.Plus, Classes = { "toolbar" } };
+            Button button = new() { Classes = { "toolbar", "primary" }, Content = icon };
+            Window window = Show(button);
+
+            ContentPresenter presenter = Presenter(button);
+
+            // The blue a dialog's confirm button is painted in, behind a white glyph, and no frame.
+            Assert.Same(Brush("ActionAccentBrush"), presenter.Background);
+            Assert.Same(Brush("ActionAccentForegroundBrush"), icon.Foreground);
+            Assert.Equal(Colors.Transparent, Assert.IsAssignableFrom<ISolidColorBrush>(presenter.BorderBrush).Color);
+
+            // The toolbar's own hover would put its grey plate and its frame back; this one stays blue.
+            ((IPseudoClasses)button.Classes).Set(":pointerover", true);
+            window.UpdateLayout();
+            Assert.Same(Brush("ActionAccentHoverBrush"), presenter.Background);
+            Assert.Same(Brush("ActionAccentForegroundBrush"), icon.Foreground);
+            Assert.Equal(Colors.Transparent, Assert.IsAssignableFrom<ISolidColorBrush>(presenter.BorderBrush).Color);
+
+            ((IPseudoClasses)button.Classes).Set(":pressed", true);
+            window.UpdateLayout();
+            Assert.Same(Brush("ActionAccentPressedBrush"), presenter.Background);
+            Assert.Same(Brush("ActionAccentForegroundBrush"), icon.Foreground);
+
+            ((IPseudoClasses)button.Classes).Set(":pointerover", false);
+            ((IPseudoClasses)button.Classes).Set(":pressed", false);
+
+            // Nothing to stage: the ordinary disabled toolbar button, not a blue one that does nothing.
+            button.IsEnabled = false;
+            window.UpdateLayout();
+
+            Assert.Equal(Colors.Transparent, Assert.IsAssignableFrom<ISolidColorBrush>(presenter.Background).Color);
+            AssertDisabledLook(button, icon);
+
+            // And blue again as soon as it can be pressed.
+            button.IsEnabled = true;
+            window.UpdateLayout();
+
+            Assert.Same(Brush("ActionAccentBrush"), presenter.Background);
+            Assert.Same(Brush("ActionAccentForegroundBrush"), icon.Foreground);
+
+            window.Close();
+        });
+    }
+
+    [Fact]
+    public void APrimaryButton_IsTheSizeOfThePlainOneBesideIt()
+    {
+        _fixture.Run(() =>
+        {
+            Button plain = new() { Classes = { "toolbar" }, Content = ToolbarIcon() };
+            Button primary = new() { Classes = { "toolbar", "primary" }, Content = ToolbarIcon() };
+
+            Window window = Show(new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Children = { plain, primary },
+            });
+
+            // Painted, not resized: a row of tools keeps its height, and every button its place.
+            Assert.Equal(plain.Bounds.Size, primary.Bounds.Size);
+            Assert.Equal(plain.Padding, primary.Padding);
+            Assert.Equal(plain.BorderThickness, primary.BorderThickness);
+
+            window.Close();
+        });
+    }
+
+    [Theory]
+    [InlineData("Dark")]
+    [InlineData("Light")]
+    public void ThePrimaryBlueAndItsGlyph_AreDefinedInBothThemes(string variant)
+    {
+        _fixture.Run(() =>
+        {
+            Application application = Application.Current!;
+            ThemeVariant theme = variant == "Dark" ? ThemeVariant.Dark : ThemeVariant.Light;
+
+            foreach (string key in new[] { "ActionAccentColor", "ActionAccentForegroundColor", "ActionAccentHoverColor", "ActionAccentPressedColor" })
+            {
+                Assert.True(application.TryFindResource(key, theme, out object? colour), $"{key} ({variant})");
+                Assert.IsType<Color>(colour);
+            }
+        });
+    }
+
+    [Fact]
     public void ADangerButton_IsRedWithAWhiteGlyph_AndPlainWhenItCannotBePressed()
     {
         _fixture.Run(() =>

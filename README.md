@@ -10,17 +10,16 @@ Two things matter more than everything else in this app:
 2. **The diff viewer** — colour-coded additions, deletions and intra-line changes, unified or
    side-by-side.
 
-> **What's new in 6.21** — the details panel's header names who committed the commit, and the author
-> when someone else wrote it, above its date and time; fullscreen for the diffs and the panel, with the
+> **What's new in 6.22** — renaming a branch renames it on its remote too, from a box the rename
+> dialog ticks for a branch published under its own name: one step that happens on both sides or on
+> neither, with no force push and no commit moved; a branch pushed again after a rename follows its new
+> name, and the command bar's *Push* goes to the remote the branch follows; and *Stage everything* and
+> *Unstage everything* are blue.
+> 6.21 before it: the details panel's header names who committed the commit, and the author when
+> someone else wrote it, above its date and time; fullscreen for the diffs and the panel, with the
 > corners button or F11, Escape to leave; the file lists' filter hides behind a button, and each half
 > of the working tree has one row of tools; a history line under the pointer shows its date and time;
 > and a file another tool commits while its diff is open no longer leaves the page empty.
-> 6.20 before it: fixes from a full review of the code: git, the terminal and the file manager are
-> started by their full path, never looked for in the repository's folder; a changed file that would
-> run is shown in the file manager rather than opened; the tokens, their key and the accounts list are
-> written in one step, and a list that cannot be read is kept aside; a log file, one a day, which the
-> *Something went wrong* dialog names; the conflict page folds long unchanged stretches; and the create
-> and clone dialogs check the disk without stalling.
 > Coming from 5.9? The buttons on the
 > branches', tags' and remotes' rows moved into each line's menu in 6.0, and the automatic refresh
 > runs every 60 seconds: read *Upgrading from 5.9* under 6.0.0. Coming from 5.1.0? The program was
@@ -58,7 +57,9 @@ Two things matter more than everything else in this app:
 - **Fullscreen** for the diffs and the details panel, for a commit or for the uncommitted work: the
   corners button in the panel's header, or F11, gives them the whole window; Escape, F11 or the
   panel's close button brings the rest back
-- Branch management — create, rename, delete, set upstream, checkout
+- Branch management — create, rename, delete, set upstream, checkout; a branch published under its
+  own name is renamed on its remote too, unless you untick the box: one atomic push, never a force,
+  and the old name given back here if the remote refuses
 - Worktrees: *Create worktree…* on a commit's line, a branch's badge or a branch's line in the
   branches dialog creates a new branch from it, checked out in a working directory of its own —
   proposed next to the repository, never inside it, as `<repository>.worktree.<branch>` — and opens

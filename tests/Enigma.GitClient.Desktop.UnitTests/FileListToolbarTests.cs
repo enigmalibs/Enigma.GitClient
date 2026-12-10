@@ -5,7 +5,9 @@ using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Enigma.GitClient.Core.Diff;
@@ -17,6 +19,7 @@ using Enigma.GitClient.Desktop.ViewModels.Pages;
 using Enigma.GitClient.Desktop.ViewModels.Panels;
 using Enigma.GitClient.Desktop.Views.Pages;
 using Enigma.GitClient.Desktop.Views.Panels;
+using Enigma.Icons.Avalonia;
 using Xunit;
 
 namespace Enigma.GitClient.Desktop.UnitTests;
@@ -167,6 +170,68 @@ public sealed class FileListToolbarTests
         });
     }
 
+    [Fact]
+    public void StageEverythingAndUnstageEverything_AreTheBlueButtonOfTheirRow()
+    {
+        _fixture.RunAsync(async () =>
+        {
+            using TestServices services = TestServices.Build(useRealRefReader: true);
+            (Window window, HistoryPageViewModel model, HistoryPageView view) = await ShowWorkingTreeAsync(services);
+
+            ChangedFilesPanelView unstaged = Panel(view, "UnstagedFiles");
+            ChangedFilesPanelView staged = Panel(view, "StagedFiles");
+
+            Button stageAll = HeaderButton(unstaged, "StageAll");
+            Button unstageAll = HeaderButton(staged, "UnstageAll");
+            Button stashAll = HeaderButton(unstaged, "StashAll");
+            Button discardAll = HeaderButton(unstaged, "DiscardAll");
+
+            // One blue button a row: the one the row is used for most (FEATURE-9C35).
+            Assert.Contains("primary", stageAll.Classes);
+            Assert.Contains("primary", unstageAll.Classes);
+            Assert.DoesNotContain("primary", stashAll.Classes);
+
+            // Red is still Discard everything's alone, and no button is both.
+            Assert.Contains("danger", discardAll.Classes);
+            Assert.DoesNotContain("primary", discardAll.Classes);
+            Assert.DoesNotContain("danger", stageAll.Classes);
+            Assert.DoesNotContain("danger", unstageAll.Classes);
+
+            // Each list has a file, so both can be pressed, and are painted: the blue of a dialog's
+            // confirm button behind a white glyph.
+            foreach (Button button in new[] { stageAll, unstageAll })
+            {
+                Assert.True(button.IsEffectivelyEnabled);
+                Assert.Same(Brush("ActionAccentBrush"), Plate(button).Background);
+                Assert.Same(Brush("ActionAccentForegroundBrush"), Glyph(button).Foreground);
+            }
+
+            // The plain one beside them is as it was.
+            Assert.Equal(Colors.Transparent, Assert.IsAssignableFrom<ISolidColorBrush>(Plate(stashAll).Background).Color);
+            Assert.Same(Brush("EnigmaForegroundBrush"), Glyph(stashAll).Foreground);
+
+            // Painted, not resized: the rows still fit, and every button is where it was.
+            Assert.Equal(stashAll.Bounds.Size, stageAll.Bounds.Size);
+            Assert.Equal(stageAll.Bounds.Size, unstageAll.Bounds.Size);
+
+            // Everything staged: nothing is left to stage, and a blue button that does nothing would
+            // draw the eye to nothing. It is the ordinary disabled toolbar button; the other row's
+            // keeps its blue.
+            await model.WorkingTree.StageAllCommand.ExecuteAsync(null);
+            await WaitUntilAsync(() => model.WorkingTree.Unstaged.FileCount == 0);
+            Settle(window);
+
+            Assert.False(stageAll.IsEffectivelyEnabled);
+            Assert.Equal(Colors.Transparent, Assert.IsAssignableFrom<ISolidColorBrush>(Plate(stageAll).Background).Color);
+            Assert.Same(Brush("EnigmaForegroundSecondaryBrush"), Glyph(stageAll).Foreground);
+
+            Assert.True(unstageAll.IsEffectivelyEnabled);
+            Assert.Same(Brush("ActionAccentBrush"), Plate(unstageAll).Background);
+
+            window.Close();
+        });
+    }
+
     // ---------------------------------------------------------------- a commit's files
 
     [Fact]
@@ -206,6 +271,23 @@ public sealed class FileListToolbarTests
             .Single(button => button.Name == name);
 
     private static string AutomationName(Control control) => global::Avalonia.Automation.AutomationProperties.GetName(control) ?? "?";
+
+    /// <summary>The part of a button its background is painted on.</summary>
+    private static ContentPresenter Plate(Button button)
+        => button.GetVisualDescendants()
+            .OfType<ContentPresenter>()
+            .First(presenter => presenter.Name == "PART_ContentPresenter");
+
+    private static Icon Glyph(Button button) => button.GetVisualDescendants().OfType<Icon>().Single();
+
+    private static IBrush Brush(string key)
+    {
+        Application application = Application.Current!;
+
+        Assert.True(application.TryFindResource(key, application.ActualThemeVariant, out object? brush), key);
+
+        return Assert.IsAssignableFrom<IBrush>(brush);
+    }
 
     private static double Top(Visual visual, Visual relativeTo)
         => visual.TranslatePoint(new Point(0, 0), relativeTo)?.Y
