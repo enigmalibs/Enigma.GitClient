@@ -1,5 +1,111 @@
 # Release notes
 
+## 6.22.0 — 2026-12-09
+
+A minor release about a branch and its remote. A branch renamed here can be renamed on its remote in
+the same step, and a push after a rename follows the new name:
+
+- **renaming a branch renames it on its remote too**: the rename dialog of a branch published under
+  its own name offers `Rename it on "origin" too`, ticked, and the branch keeps one pill, with the
+  remote icon;
+- **a branch pushed again after a rename follows its new name**, and the command bar's *Push* goes to
+  the remote the branch follows;
+- **Stage everything and Unstage everything are blue**, the first thing the eye finds on their row.
+
+### Renaming a branch on its remote
+
+- **Offered in the rename dialog**, from a branch's badge in the history or its line in the branches
+  dialog, for a branch published under its own name: its upstream is set, is still on the remote, and
+  has the branch's own name there. A checkbox under *New name*, **ticked**, says `Rename it on
+  "origin" too`. The note under it says that this changes the remote for everyone who uses it, that
+  the host may close a pull request opened from the old name, and that unticked, the branch is renamed
+  here only and goes on following `origin/<old name>`.
+- **Any other branch gets the dialog it had**: a branch never pushed, one whose upstream the remote no
+  longer has, one that follows a branch of another name. A branch that follows `origin/main` is never
+  offered to rename `main`.
+- **On both sides or on neither.** The branch is renamed here, then one atomic push creates the new
+  name on the remote and deletes the old one. Whatever the remote refuses, the branch gets its old
+  name back here.
+- **No force push, and no commit moves.** The remote's new name is created on the commit its branch
+  was on when it was last fetched, not on the local tip: a commit not pushed yet is still not pushed,
+  a branch that was behind is still behind, and no tag goes along.
+- **Afterwards** the branch follows its new name, and the history draws it as one pill with the remote
+  icon. The bar says `Renamed on "origin" too`: `"origin" now has "<new name>" in place of
+  "<old name>", and the branch follows it.`
+- **What stops it**, each in a sentence that says `Nothing was renamed.`:
+  - a name the remote is known to have cannot be confirmed while the box is ticked: `"origin" already
+    has a branch called "<name>".` The remote itself is asked before anything is renamed, so a branch
+    of that name this repository has not fetched is refused too: fetch, then choose another name;
+  - the remote's branch moved since the last fetch: fetch, look at what arrived, then rename again;
+  - it is the branch the remote checks out by default: choose another default branch on the host
+    first, or rename the branch here only;
+  - a protection or a hook on the remote refuses: the remote's own words;
+  - a remote that cannot rename a branch in one step: rename it here only, delete the old name there,
+    then push.
+- **The profile has its say.** A rename on a remote is a push under the profile's name: a profile that
+  may not push there renames nothing, and the bar says why, then `"<name>" was not renamed: untick the
+  remote in the dialog to rename it here only.`
+- **Unticked**, the rename is what it was: the branch is renamed here only.
+- **Other clones** keep the branch under its old name, following a name the remote no longer has.
+
+### The stage and unstage buttons
+
+- ***Stage everything*** (+), over the files not staged, and ***Unstage everything*** (−), over the
+  staged ones, are painted in the application's blue, the blue of a dialog's confirm button, with a
+  white glyph, in the dark and the light theme. They turn a lighter blue under the pointer and a darker
+  one when pressed.
+- **Blue only while they can do something.** With an empty list the button looks like any other
+  disabled tool of its row.
+- Nothing moved or changed size. *Discard everything* is still the red one, *Stash all changes* still
+  plain, and the tooltips are the same.
+
+### Fixes
+
+- **A branch pushed again after a rename follows its new name.** A branch renamed here, whose old name
+  was then deleted from the remote, still followed that old name, and the command bar's *Push* left it
+  so: the history drew it beside a separate `origin/<new name>`. An upstream the remote no longer has
+  now counts as none, so the push records the branch it pushed to, and the history draws one pill. The
+  *Push* in a branch badge's menu already did.
+- **The command bar's *Push* goes to the remote the branch follows**, as a branch badge's *Push* does.
+  It always went to `origin`, so a branch following `fork/topic` was pushed to `origin`. A branch with
+  no upstream, or one the remote no longer has, still goes to `origin`.
+- A branch that follows a branch of another name, still on the remote, is pushed under its own name
+  and keeps its upstream, as before. A submodule pushed before its repository follows the same rule.
+
+### Upgrading from 6.21
+
+- **On Windows, install the 6.22.0 MSI**: `packaging\windows\buildmsi.ps1` builds
+  `artifacts\Enigma.GitClient.6.22.0.msi`, which replaces 6.21.0.
+- **On Linux, run `packaging/linux/install.sh` again.**
+- **No stored format changes.** `settings.json` stays at version 7, `repository-lists.json` at
+  version 1, and the integrations (`host-accounts.json`) and the tokens (`tokens.json`) keep their
+  format. Going back to 6.21 keeps everything.
+- **What now behaves differently:**
+  - renaming a branch published under its own name renames it on its remote too, unless you untick
+    the box;
+  - the command bar's *Push* goes to the remote the branch follows, and makes a branch whose upstream
+    the remote no longer has follow the branch it pushed to;
+  - *Stage everything* and *Unstage everything* are blue.
+
+### Dependencies
+
+- **Microsoft.Extensions.Hosting, Microsoft.Extensions.Http and
+  System.Security.Cryptography.ProtectedData 10.0.15 → 10.0.16**, the .NET 10 servicing patch. Their
+  11.0.1 belongs to .NET 11 and is not taken.
+- **The Avalonia set stays at 12.1.4**, with Enigma.Avalonia.Desktop **1.3.0**. Avalonia 12.2.1 is
+  out, but Enigma.Avalonia.Desktop 1.3.0, still the latest, is built against 12.1.4, and the set moves
+  only with it. Nothing else is outdated, and no package has a known vulnerability
+  (`dotnet list package --outdated` and `--vulnerable`, 2026-12-09).
+- The installer build still uses Enigma.Msi 1.7.0's worker, on WixSharp_wix4 2.14.2.
+
+### Version
+
+- **6.22.0** is a minor release under Semantic Versioning. It adds the rename on a remote and the blue
+  buttons, fixes the push after a rename, and keeps every stored format. Core gains
+  `IBranchService.RenameWithRemoteAsync`, `BranchService.BuildRemoteRenameArguments`,
+  `RemoteCounterpart`, `RemoteRenameRefusal` and `PushRequest.ForBranch`. The application's
+  dependencies move by the .NET 10 servicing patch only.
+
 ## 6.21.0 — 2026-12-08
 
 A minor release for the right panel and the diffs. It shows more of a commit where you look at it and

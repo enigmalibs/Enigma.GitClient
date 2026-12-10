@@ -1,6 +1,6 @@
 # FEATURE-5B46 — Release 6.22.0
 
-**Status:** TODO
+**Status:** DONE
 **Type:** FEATURE
 **Branch:** `feature/feature-5b46-release-6-22-0`
 **Run:** feature/2026-12-09-release-6-22-0
