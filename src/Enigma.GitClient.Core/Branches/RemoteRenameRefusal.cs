@@ -120,11 +120,7 @@ public static class RemoteRenameRefusal
 
         if (newNameTaken)
         {
-            return new SyncFailure(
-                SyncFailureKind.StaleLease,
-                $"\"{remote}\" already has a branch called \"{newName}\", which this repository has not fetched. "
-                + $"{outcome} Fetch, then choose another name.",
-                detail);
+            return NewNameTaken(remote, newName, detail, nameGivenBack);
         }
 
         if (oldNameMoved)
@@ -154,6 +150,30 @@ public static class RemoteRenameRefusal
             reason is null
                 ? $"\"{remote}\" refused to rename \"{oldName}\" and gave no reason. {outcome}"
                 : $"\"{remote}\" refused to rename \"{oldName}\": {reason}. {outcome}",
+            detail);
+    }
+
+    /// <summary>
+    /// The refusal of a name the remote already has and this repository has not fetched: what the
+    /// lease of the push answers, and what the remote answers when it is asked before the push.
+    /// </summary>
+    /// <param name="remote">The remote's name.</param>
+    /// <param name="newName">The name the branch was to have.</param>
+    /// <param name="detail">What git wrote.</param>
+    /// <param name="nameGivenBack">
+    /// Whether the local branch has its old name, as it does when nothing was renamed yet.
+    /// </param>
+    /// <returns>The failure: one that fetching, here, puts right.</returns>
+    public static SyncFailure NewNameTaken(string remote, string newName, string detail, bool nameGivenBack = true)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(remote);
+        ArgumentException.ThrowIfNullOrWhiteSpace(newName);
+        ArgumentNullException.ThrowIfNull(detail);
+
+        return new SyncFailure(
+            SyncFailureKind.StaleLease,
+            $"\"{remote}\" already has a branch called \"{newName}\", which this repository has not fetched. "
+            + $"{Outcome(newName, nameGivenBack)} Fetch, then choose another name.",
             detail);
     }
 

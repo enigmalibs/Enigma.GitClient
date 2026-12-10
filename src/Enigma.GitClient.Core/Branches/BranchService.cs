@@ -74,10 +74,11 @@ public interface IBranchService
     /// has its old name.
     /// </exception>
     /// <remarks>
-    /// One atomic push: the new name is created on the commit the remote's branch was last seen on,
-    /// and the old name is deleted — each under a lease, so a remote that has moved since, or that
-    /// already has the new name, refuses and nothing is overwritten. No commit is published and none
-    /// is dropped: the branch is as far ahead or behind afterwards as it was before. Nothing is
+    /// The remote is asked first whether it has a branch of the new name; one it has is in the way
+    /// whatever it points at. Then one atomic push: the new name is created on the commit the
+    /// remote's branch was last seen on, and the old name is deleted — each under a lease, so a
+    /// remote that has moved since refuses and nothing is overwritten. No commit is published and
+    /// none is dropped: the branch is as far ahead or behind afterwards as it was before. Nothing is
     /// forced. It changes the remote for everyone who uses it, which is the caller's to say before
     /// calling.
     /// </remarks>
@@ -361,6 +362,9 @@ public sealed class BranchService : IBranchService
         List<string> push = BuildRemoteRenameArguments(published.Remote, oldName, newName, published.TipSha);
 
         GitCredentials credentials = await _credentials.ForRepositoryAsync(repository, cancellationToken)
+            .ConfigureAwait(false);
+
+        await RequireNameFreeOnRemoteAsync(repository, published.Remote, oldName, newName, credentials, cancellationToken)
             .ConfigureAwait(false);
 
         // Here first: a name git cannot create here fails before the remote is touched, and giving a
@@ -725,6 +729,59 @@ public sealed class BranchService : IBranchService
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Asks the remote itself whether it has a branch of the new name, and refuses the rename when
+    /// it does — or when it cannot be asked — before anything is renamed.
+    /// </summary>
+    /// <remarks>
+    /// The push's lease refuses a branch of that name on another commit. One on the very same commit
+    /// it does not: git finds the reference up to date before it looks at any lease, deletes the old
+    /// name, and two branches of the remote have quietly become one. A name the remote has is in the
+    /// way whatever it points at, and only the remote knows what was pushed since the last fetch.
+    /// </remarks>
+    private async Task RequireNameFreeOnRemoteAsync(
+        RepositoryHandle repository,
+        string remote,
+        string oldName,
+        string newName,
+        GitCredentials credentials,
+        CancellationToken cancellationToken)
+    {
+        string reference = GitBranch.LocalPrefix + newName;
+
+        // "--" first: the remote's name is never read as an option, whatever it is called.
+        GitCommand command = _commandFactory
+            .Create(repository.WorkTreePath, ["ls-remote", "--", remote, reference])
+            .WithCredentials(credentials);
+
+        GitResult asked = await _runner.RunAsync(command, throwOnError: false, cancellationToken).ConfigureAwait(false);
+
+        if (!asked.IsSuccess)
+        {
+            // No reference was judged: a transfer that failed, classified as any other.
+            throw new SyncException(RemoteRenameRefusal.Read(
+                remote,
+                oldName,
+                newName,
+                string.Empty,
+                asked.StandardError,
+                usedHostToken: !credentials.IsEmpty));
+        }
+
+        // One "<commit> TAB <reference>" line per match. The pattern matches the end of a name, so
+        // the reference is compared whole.
+        foreach (string raw in asked.StandardOutput.Split('\n'))
+        {
+            string line = raw.TrimEnd('\r');
+            int tab = line.IndexOf('\t');
+
+            if (tab >= 0 && string.Equals(line[(tab + 1)..], reference, StringComparison.Ordinal))
+            {
+                throw new SyncException(RemoteRenameRefusal.NewNameTaken(remote, newName, line));
+            }
+        }
     }
 
     /// <summary>

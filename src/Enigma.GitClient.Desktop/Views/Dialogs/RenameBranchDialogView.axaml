@@ -19,6 +19,23 @@
                AutomationProperties.Name="New branch name" />
     </StackPanel>
 
+    <!-- Only for a branch that is published under its own name, and ticked as the dialog opens: a
+         branch renamed here alone goes on following its old name on the remote. Still a box, in
+         sight, with what it does under it, because ticked it changes the remote for everyone. -->
+    <StackPanel Spacing="4" IsVisible="{Binding CanRenameOnRemote}">
+      <CheckBox x:Name="RenameOnRemoteBox"
+                IsChecked="{Binding RenameOnRemote, Mode=TwoWay}"
+                Content="{Binding RemoteLabel}"
+                AutomationProperties.Name="{Binding RemoteLabel}" />
+      <TextBlock x:Name="RemoteNoteText"
+                 Text="{Binding RemoteNote}"
+                 TextWrapping="Wrap"
+                 MaxWidth="432"
+                 Margin="28,0,0,0"
+                 HorizontalAlignment="Left"
+                 Classes="fieldlabel" />
+    </StackPanel>
+
     <StackPanel Orientation="Horizontal"
                 Spacing="6"
                 IsVisible="{Binding HasValidationMessage}">

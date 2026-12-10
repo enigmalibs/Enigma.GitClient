@@ -1,6 +1,6 @@
 # FEATURE-4609 — Rename a branch on its remote too
 
-**Status:** IN PROGRESS
+**Status:** DONE
 **Type:** FEATURE
 **Branch:** one per phase, see below
 **Run:** bugfix/2026-12-09-rename-pills-stage-buttons
@@ -118,7 +118,7 @@ and the branch ends with one pill and the remote icon. Nothing is forced, and no
 
 ## PHASE02 — Rename dialog offers the remote
 
-**Status:** TODO
+**Status:** DONE
 **Branch:** `feature/feature-4609-phase02-rename-dialog-remote`
 
 ### Steps

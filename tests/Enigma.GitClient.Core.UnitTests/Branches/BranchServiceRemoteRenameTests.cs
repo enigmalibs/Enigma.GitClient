@@ -15,9 +15,10 @@ using Xunit;
 namespace Enigma.GitClient.Core.UnitTests.Branches;
 
 /// <summary>
-/// The order in which a rename on both sides runs git, and what it does when the push does not go
-/// through: the cases real git does not produce on demand, a push cancelled half way, a name that
-/// cannot be given back. Against a runner that answers from a script (FEATURE-4609).
+/// The order in which a rename on both sides runs git — the remote asked for the new name first —
+/// and what it does when the push does not go through: the cases real git does not produce on
+/// demand, a push cancelled half way, a name that cannot be given back. Against a runner that
+/// answers from a script (FEATURE-4609).
 /// </summary>
 public sealed class BranchServiceRemoteRenameTests
 {
@@ -38,6 +39,11 @@ public sealed class BranchServiceRemoteRenameTests
         $"{Tip}:refs/heads/new",
         ":refs/heads/old",
     ];
+
+    /// <summary>
+    /// What the remote is asked before anything is renamed: whether it has the new name.
+    /// </summary>
+    private const string Asked = "ls-remote -- origin refs/heads/new";
 
     private static RepositoryHandle Handle()
         => new(AppContext.BaseDirectory, System.IO.Path.Combine(AppContext.BaseDirectory, ".git"));
@@ -67,6 +73,7 @@ public sealed class BranchServiceRemoteRenameTests
 
         Assert.Equal(
             [
+                Asked,
                 "branch -m old new",
                 string.Join(' ', Push),
                 "config --local --replace-all branch.new.merge refs/heads/new",
@@ -95,7 +102,7 @@ public sealed class BranchServiceRemoteRenameTests
         Assert.Contains("Nothing was renamed.", refusal.Message, StringComparison.Ordinal);
 
         // No setting is written for a rename that did not happen.
-        Assert.Equal(["branch -m old new", string.Join(' ', Push), "branch -m new old"], runner.Lines);
+        Assert.Equal([Asked, "branch -m old new", string.Join(' ', Push), "branch -m new old"], runner.Lines);
         Assert.False(runner.Runs[^1].CanBeCancelled);
     }
 
@@ -136,7 +143,7 @@ public sealed class BranchServiceRemoteRenameTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => Service(runner, Published()).RenameWithRemoteAsync(Handle(), "old", "new", cancellation.Token));
 
-        Assert.Equal(["branch -m old new", string.Join(' ', Push), "branch -m new old"], runner.Lines);
+        Assert.Equal([Asked, "branch -m old new", string.Join(' ', Push), "branch -m new old"], runner.Lines);
 
         // The token is cancelled by then: giving the name back must not listen to it.
         Assert.False(runner.Runs[^1].CanBeCancelled);
@@ -152,8 +159,92 @@ public sealed class BranchServiceRemoteRenameTests
         await Assert.ThrowsAsync<GitCommandException>(
             () => Service(runner, Published()).RenameWithRemoteAsync(Handle(), "old", "new", TestContext.Current.CancellationToken));
 
-        // The remote is never pushed to.
-        Assert.Equal(["branch -m old new"], runner.Lines);
+        // The remote was asked, which changes nothing there; it is never pushed to.
+        Assert.Equal([Asked, "branch -m old new"], runner.Lines);
+    }
+
+    [Theory]
+    [InlineData("1111111111111111111111111111111111111111\trefs/heads/new\n")]
+    [InlineData("1111111111111111111111111111111111111111\trefs/heads/new\r\n")]
+    [InlineData("3333333333333333333333333333333333333333\trefs/pull/refs/heads/new\n2222222222222222222222222222222222222222\trefs/heads/new\n")]
+    public async Task ANameTheRemoteHas_WhateverItPointsAt_IsRefusedBeforeAnythingIsRenamed(string answer)
+    {
+        ScriptedRunner runner = new(command => command.Verb == "ls-remote"
+            ? new GitResult(0, answer, string.Empty, TimeSpan.Zero)
+            : Done);
+
+        SyncException refusal = await Assert.ThrowsAsync<SyncException>(
+            () => Service(runner, Published()).RenameWithRemoteAsync(Handle(), "old", "new", TestContext.Current.CancellationToken));
+
+        // The words the lease of the push has for it, and as recoverable: fetching shows the branch.
+        Assert.Equal(SyncFailureKind.StaleLease, refusal.Failure.Kind);
+        Assert.Equal(
+            "\"origin\" already has a branch called \"new\", which this repository has not fetched. "
+            + "Nothing was renamed. Fetch, then choose another name.",
+            refusal.Message);
+
+        // Whatever it points at: in the last case the very commit of the branch being renamed, where
+        // a push would find that name up to date, delete the old one, and make one branch of the
+        // remote's two. Nothing is renamed here, so there is no name to give back.
+        Assert.Equal([Asked], runner.Lines);
+        Assert.True(runner.Runs[0].CanBeCancelled);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("\n")]
+    [InlineData("1111111111111111111111111111111111111111\trefs/pull/refs/heads/new\n")]
+    [InlineData("warning: something git had to say\n")]
+    public async Task ANameTheRemoteDoesNotHave_IsRenamed(string answer)
+    {
+        // The pattern is matched against the end of a reference: only the branch itself counts.
+        ScriptedRunner runner = new(command => command.Verb == "ls-remote"
+            ? new GitResult(0, answer, string.Empty, TimeSpan.Zero)
+            : Done);
+
+        await Service(runner, Published()).RenameWithRemoteAsync(Handle(), "old", "new", TestContext.Current.CancellationToken);
+
+        Assert.Equal(4, runner.Runs.Count);
+        Assert.Equal(string.Join(' ', Push), runner.Lines.ElementAt(2));
+    }
+
+    [Fact]
+    public async Task ARemoteThatCannotBeAsked_RenamesNothing()
+    {
+        ScriptedRunner runner = new(command => command.Verb == "ls-remote"
+            ? new GitResult(128, string.Empty, "fatal: Could not read from remote repository.\n", TimeSpan.Zero)
+            : Done);
+
+        SyncException refusal = await Assert.ThrowsAsync<SyncException>(
+            () => Service(runner, Published()).RenameWithRemoteAsync(Handle(), "old", "new", TestContext.Current.CancellationToken));
+
+        // What a push that did not get through says, of a rename that had not begun.
+        Assert.Equal(SyncFailureKind.UnknownRemote, refusal.Failure.Kind);
+        Assert.EndsWith("Nothing was renamed.", refusal.Message, StringComparison.Ordinal);
+        Assert.Equal([Asked], runner.Lines);
+    }
+
+    [Fact]
+    public async Task CancelledWhileTheRemoteIsAsked_RenamesNothing()
+    {
+        using CancellationTokenSource cancellation = new();
+
+        ScriptedRunner runner = new(command =>
+        {
+            if (command.Verb == "ls-remote")
+            {
+                cancellation.Cancel();
+                cancellation.Token.ThrowIfCancellationRequested();
+            }
+
+            return Done;
+        });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => Service(runner, Published()).RenameWithRemoteAsync(Handle(), "old", "new", cancellation.Token));
+
+        // There is no name to give back: nothing had one yet.
+        Assert.Equal([Asked], runner.Lines);
     }
 
     [Theory]

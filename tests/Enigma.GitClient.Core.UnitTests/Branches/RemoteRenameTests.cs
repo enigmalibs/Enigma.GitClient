@@ -105,6 +105,26 @@ public sealed class RemoteRenameTests
     }
 
     [Fact]
+    public void NewNameTaken_SaysWhatTheLeaseSays_WhenTheRemoteWasAskedBeforeThePush()
+    {
+        // Asked first, the remote answers with the reference itself: the same finding as a lease
+        // that refuses, so the same sentence and the same way out.
+        SyncFailure asked = RemoteRenameRefusal.NewNameTaken("origin", "new", $"{Tip}\trefs/heads/new");
+
+        SyncFailure refused = RemoteRenameRefusal.Read(
+            "origin",
+            "old",
+            "new",
+            $"!\t{Tip}:refs/heads/new\t[rejected] (stale info)\n",
+            string.Empty);
+
+        Assert.Equal(SyncFailureKind.StaleLease, asked.Kind);
+        Assert.True(asked.IsRecoverableLocally);
+        Assert.Equal(refused.Message, asked.Message);
+        Assert.Equal($"{Tip}\trefs/heads/new", asked.Detail);
+    }
+
+    [Fact]
     public void Read_TheRemotesBranchMovedSinceTheLastFetch_SaysWhatRenamingItWouldLose()
     {
         SyncFailure failure = RemoteRenameRefusal.Read(

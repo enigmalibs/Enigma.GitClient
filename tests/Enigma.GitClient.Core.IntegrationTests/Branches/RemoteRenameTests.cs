@@ -267,6 +267,49 @@ public sealed class RemoteRenameTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task RenameWithRemoteAsync_ARemoteThatHasTheNewNameOnTheSameCommit_Refuses_AndItsTwoBranchesStayTwo()
+    {
+        string tip = await PublishAsync("old");
+
+        // Somebody else's branch of the new name, on the very commit of the branch being renamed,
+        // pushed since the last fetch. No lease refuses this one: git finds the name up to date
+        // before it looks at a lease, and would go on to delete "old".
+        await _origin.GitAsync("branch", "new", tip);
+
+        SyncException refusal = await Assert.ThrowsAsync<SyncException>(() => RenameAsync("old", "new"));
+
+        Assert.Equal(SyncFailureKind.StaleLease, refusal.Failure.Kind);
+        Assert.Equal(
+            "\"origin\" already has a branch called \"new\", which this repository has not fetched. "
+            + "Nothing was renamed. Fetch, then choose another name.",
+            refusal.Message);
+
+        // Two branches there, as before: theirs was not made the renamed one.
+        string[] there = ["main", "new", "old"];
+        Assert.Equal(there, await RemoteBranchesAsync());
+        Assert.Equal(tip, await _origin.ResolveAsync("refs/heads/old"));
+
+        await AssertStillCalledAsync("old", upstream: "origin/old");
+        Assert.Null(await LocalAsync("new"));
+    }
+
+    [Fact]
+    public async Task RenameWithRemoteAsync_ANameThatOnlyEndsLikeOneTheRemoteHas_IsNotInTheWay()
+    {
+        await PublishAsync("old");
+
+        // "feature/new" is another branch altogether, and so is "newer".
+        TemporaryRepository other = await BuildSecondCloneAsync();
+        await other.GitAsync("push", "origin", "origin/main:refs/heads/feature/new", "origin/main:refs/heads/newer");
+
+        await RenameAsync("old", "new");
+
+        string[] there = ["feature/new", "main", "new", "newer"];
+        Assert.Equal(there, await RemoteBranchesAsync());
+        Assert.Equal("origin/new", Assert.IsType<GitBranch>(await LocalAsync("new")).UpstreamShortName);
+    }
+
+    [Fact]
     public async Task RenameWithRemoteAsync_ARemoteKnownToHaveTheNewName_IsRefusedBeforeAnythingIsWritten()
     {
         await PublishAsync("old");
