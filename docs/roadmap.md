@@ -475,6 +475,12 @@ completion records live in `docs/done/<ID>.md`.
 | - PHASE01        | Command bar tests skip hidden buttons    | DONE      | (in BUG-9A3A.md)              |
 | - PHASE02        | Dialog test uses a name no OS allows     | DONE      | (in BUG-9A3A.md)              |
 | - PHASE03        | Watcher test reads the watch's failures  | DONE      | (in BUG-9A3A.md)              |
+| BUG-2340         | Push re-tracks a gone upstream           | DONE      | docs/plan/BUG-2340.md         |
+| FEATURE-4609     | Rename a branch on its remote too        | DONE      | docs/plan/FEATURE-4609.md     |
+| - PHASE01        | Atomic rename on the remote, in Core     | DONE      | (in FEATURE-4609.md)          |
+| - PHASE02        | Rename dialog offers the remote          | DONE      | (in FEATURE-4609.md)          |
+| FEATURE-9C35     | Blue stage-all and unstage-all buttons   | DONE      | docs/plan/FEATURE-9C35.md     |
+| FEATURE-5B46     | Release 6.22.0                           | DONE      | docs/plan/FEATURE-5B46.md     |
 
 > `BUG-6EAA` abandoned at the user's request: out of the run's scope. Its unverified work (a Windows retry in
 > `AtomicFile`, Windows-safe App test cleanup) is on the unmerged branch `bugfix/bug-6eaa-windows-test-suite`.

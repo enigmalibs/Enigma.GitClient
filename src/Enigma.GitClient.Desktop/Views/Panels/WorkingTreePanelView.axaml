@@ -33,8 +33,9 @@
                   AutomationProperties.Name="Stash all changes">
             <ei:Icon Kind="Archive" Classes="toolbar" />
           </Button>
+          <!-- Blue: what this row is used for most, so the first thing the eye finds on it. -->
           <Button Name="StageAll"
-                  Classes="toolbar"
+                  Classes="toolbar primary"
                   Command="{Binding StageAllCommand}"
                   ToolTip.Tip="Stage everything"
                   AutomationProperties.Name="Stage everything">
@@ -55,8 +56,9 @@
                     Spacing="2"
                     x:DataType="vm:WorkingTreePanelViewModel"
                     DataContext="{Binding $parent[panels:WorkingTreePanelView].DataContext}">
+          <!-- Blue as Stage everything is, not a warning colour: unstaging loses nothing. -->
           <Button Name="UnstageAll"
-                  Classes="toolbar"
+                  Classes="toolbar primary"
                   Command="{Binding UnstageAllCommand}"
                   ToolTip.Tip="Unstage everything"
                   AutomationProperties.Name="Unstage everything">

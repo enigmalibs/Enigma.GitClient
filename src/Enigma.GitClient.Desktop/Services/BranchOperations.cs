@@ -10,8 +10,10 @@ using Enigma.Avalonia.Desktop.Controls.InfoBar;
 using Enigma.Avalonia.Desktop.Services;
 using Enigma.GitClient.Core.Branches;
 using Enigma.GitClient.Core.Git;
+using Enigma.GitClient.Core.Hosting;
 using Enigma.GitClient.Core.Refs;
 using Enigma.GitClient.Core.Repositories;
+using Enigma.GitClient.Core.Sync;
 using Enigma.GitClient.Core.Worktrees;
 using Enigma.GitClient.Desktop.Formatting;
 using Enigma.GitClient.Desktop.ViewModels.Dialogs;
@@ -43,10 +45,16 @@ public interface IBranchOperations
     Task<bool> CreateAsync(string? startPoint = null, string? startPointLabel = null);
 
     /// <summary>
-    /// Asks for a new name, then renames the branch.
+    /// Asks for a new name, then renames the branch — on the remote it is published on too, when the
+    /// dialog's box for that is left ticked.
     /// </summary>
     /// <param name="name">The branch to rename.</param>
     /// <returns><see langword="true"/> when the branch was renamed.</returns>
+    /// <remarks>
+    /// The remote is offered only for a branch that is published under its own name. Renaming it
+    /// there is a push: the repository's profile is asked first, and the rename happens on both sides
+    /// or on neither.
+    /// </remarks>
     Task<bool> RenameAsync(string name);
 
     /// <summary>
@@ -124,6 +132,7 @@ public sealed class BranchOperations : IBranchOperations
     private readonly IRepositoryContext _context;
     private readonly IBranchService _branches;
     private readonly IWorktreeGuard _worktreeGuard;
+    private readonly IPushGuard _pushGuard;
     private readonly IContentDialogService _dialogs;
     private readonly IOperationFeedback _feedback;
     private readonly ILogger<BranchOperations> _logger;
@@ -134,24 +143,28 @@ public sealed class BranchOperations : IBranchOperations
     /// <param name="context">The repository the application is looking at.</param>
     /// <param name="branches">Performs the branch operations.</param>
     /// <param name="worktreeGuard">Refuses a checkout of a branch another working tree has.</param>
+    /// <param name="pushGuard">Says whether the repository's profile may push to a remote.</param>
     /// <param name="feedback">Reports, asks, and shows the progress of a long operation.</param>
     /// <param name="logger">Receives failures that are reported to the user another way.</param>
     public BranchOperations(
         IRepositoryContext context,
         IBranchService branches,
         IWorktreeGuard worktreeGuard,
+        IPushGuard pushGuard,
         IOperationFeedback feedback,
         ILogger<BranchOperations> logger)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(branches);
         ArgumentNullException.ThrowIfNull(worktreeGuard);
+        ArgumentNullException.ThrowIfNull(pushGuard);
         ArgumentNullException.ThrowIfNull(feedback);
         ArgumentNullException.ThrowIfNull(logger);
 
         _context = context;
         _branches = branches;
         _worktreeGuard = worktreeGuard;
+        _pushGuard = pushGuard;
         _dialogs = feedback.Dialogs;
         _feedback = feedback;
         _logger = logger;
@@ -201,7 +214,15 @@ public sealed class BranchOperations : IBranchOperations
             return false;
         }
 
-        RenameBranchDialogViewModel model = new(name, ExistingNames());
+        // The remote is offered only for a branch that is published under its own name: there, "the
+        // same branch on the remote" is a fact rather than a guess.
+        RemoteCounterpart? published = RemoteCounterpart.Of(_context.Refs, name);
+
+        RenameBranchDialogViewModel model = new(
+            name,
+            ExistingNames(),
+            published?.Remote,
+            published is null ? null : NamesOn(published.Remote));
         RenameBranchDialogView view = new() { DataContext = model };
 
         DialogResult result = await ShowFormAsync(
@@ -219,10 +240,85 @@ public sealed class BranchOperations : IBranchOperations
         }
 
         string newName = model.Name;
+        string failureTitle = $"Could not rename \"{name}\"";
 
-        return await RunAsync(
-            (handle, token) => _branches.RenameAsync(handle, name, newName, false, token),
-            $"Could not rename \"{name}\"").ConfigureAwait(true);
+        if (published is null || !model.RenameOnRemote)
+        {
+            return await RunAsync(
+                (handle, token) => _branches.RenameAsync(handle, name, newName, false, token),
+                failureTitle).ConfigureAwait(true);
+        }
+
+        return await RenameOnRemoteTooAsync(name, newName, published.Remote, failureTitle).ConfigureAwait(true);
+    }
+
+    /// <summary>
+    /// Renames a branch here and on the remote it is published on, in one step that happens on both
+    /// sides or on neither.
+    /// </summary>
+    private async Task<bool> RenameOnRemoteTooAsync(string name, string newName, string remote, string failureTitle)
+    {
+        // A rename on a remote is a push, under the profile's name: the profile has its say first.
+        if (_context.Repository is not { } repository
+            || !await MayRenameOnAsync(repository, remote, name).ConfigureAwait(true))
+        {
+            return false;
+        }
+
+        bool renamed = await RunAsync(
+            (handle, token) => _branches.RenameWithRemoteAsync(handle, name, newName, token),
+            failureTitle).ConfigureAwait(true);
+
+        if (!renamed)
+        {
+            // A refusal gives the branch its name back, so nothing changed — unless the name could
+            // not be given back, or both sides were renamed and only recording it failed. The
+            // sentence says which, and what is drawn has to say it too: a write that failed reads
+            // nothing again by itself.
+            await _context.RefreshAsync().ConfigureAwait(true);
+
+            return false;
+        }
+
+        _feedback.Report(
+            $"Renamed on \"{remote}\" too",
+            $"\"{remote}\" now has \"{newName}\" in place of \"{name}\", and the branch follows it.",
+            InfoBarSeverity.Success);
+
+        return true;
+    }
+
+    /// <summary>
+    /// Asks whether the repository's profile may push to a remote, and says why not — and that the
+    /// branch was therefore not renamed — when it may not.
+    /// </summary>
+    private async Task<bool> MayRenameOnAsync(RepositoryHandle repository, string remote, string name)
+    {
+        PushPermission permission;
+
+        try
+        {
+            permission = await _pushGuard.CheckAsync(repository, remote, _context.RepositoryLifetime).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
+
+        if (permission.IsAllowed)
+        {
+            return true;
+        }
+
+        // In the words a push hears, then what they mean for the rename that asked.
+        (string title, string message) = SyncOperations.DescribeRefusal(permission);
+
+        _feedback.Report(
+            title,
+            $"{message} \"{name}\" was not renamed: untick the remote in the dialog to rename it here only.",
+            InfoBarSeverity.Warning);
+
+        return false;
     }
 
     /// <inheritdoc />
@@ -795,6 +891,25 @@ public sealed class BranchOperations : IBranchOperations
         return names;
     }
 
+    /// <summary>
+    /// The branch names a remote is known to have: its remote-tracking branches, less its own name.
+    /// </summary>
+    private IReadOnlyCollection<string> NamesOn(string remote)
+    {
+        string prefix = remote + "/";
+        HashSet<string> names = new(StringComparer.Ordinal);
+
+        foreach (GitBranch branch in _context.Refs.RemoteBranches)
+        {
+            if (branch.ShortName.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                names.Add(branch.ShortName[prefix.Length..]);
+            }
+        }
+
+        return names;
+    }
+
     private static string CountCommits(int commits)
         => commits == 1
             ? "1 commit"
@@ -863,6 +978,17 @@ public sealed class BranchOperations : IBranchOperations
         catch (GitOperationRefusedException refusal)
         {
             _feedback.Report(failureTitle, refusal.Message, InfoBarSeverity.Warning);
+        }
+        catch (SyncException exception)
+        {
+            _logger.LogWarning(exception, "{Title}: {Kind}", failureTitle, exception.Failure.Kind);
+
+            // What a remote refused, in the sentence made for it. A warning when it is put right
+            // from here, by fetching; an error when it takes the host or the credentials.
+            _feedback.Report(
+                failureTitle,
+                exception.Failure.Message,
+                exception.Failure.IsRecoverableLocally ? InfoBarSeverity.Warning : InfoBarSeverity.Error);
         }
         catch (GitCommandException exception)
         {

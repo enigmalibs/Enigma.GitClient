@@ -63,6 +63,43 @@ public sealed record PushRequest
     /// it.
     /// </summary>
     public bool Delete { get; init; }
+
+    /// <summary>
+    /// Builds the ordinary push of a branch: where it goes, and whether it records the branch's
+    /// upstream.
+    /// </summary>
+    /// <param name="name">The branch to push, or <see langword="null"/> for a detached HEAD.</param>
+    /// <param name="branch">
+    /// That branch as the references were last read, or <see langword="null"/> when there is none.
+    /// </param>
+    /// <param name="setUpstream">
+    /// Whether the upstream is recorded whatever the branch follows already.
+    /// </param>
+    /// <returns>The push, with its tags.</returns>
+    /// <remarks>
+    /// The push goes to the remote the branch follows, and <c>origin</c> when it follows none. An
+    /// upstream the remote no longer has — the branch was renamed and its old name deleted there, or
+    /// its remote branch was merged and removed — counts as none: the push records what it pushed
+    /// to. Left alone, the branch would keep following a name that is gone, beside the one it was
+    /// just pushed under. Every push of a branch is built here, so that they never disagree.
+    /// </remarks>
+    public static PushRequest ForBranch(string? name, GitBranch? branch, bool setUpstream = false)
+    {
+        string? upstream = branch is { Tracking.IsUpstreamGone: false, UpstreamShortName: { Length: > 0 } followed }
+            ? followed
+            : null;
+
+        // The remote is the part before the first slash, which is how git abbreviates an upstream.
+        int separator = upstream?.IndexOf('/') ?? -1;
+
+        return new PushRequest
+        {
+            Remote = upstream is not null && separator > 0 ? upstream[..separator] : GitRemote.DefaultName,
+            Branch = name,
+            SetUpstream = setUpstream || upstream is null,
+            PushTags = true,
+        };
+    }
 }
 
 /// <summary>

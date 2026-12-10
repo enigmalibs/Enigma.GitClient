@@ -6,6 +6,7 @@ using Enigma.GitClient.Core.Git;
 using Enigma.GitClient.Core.Hosting;
 using Enigma.GitClient.Core.Refs;
 using Enigma.GitClient.Core.Repositories;
+using Enigma.GitClient.Core.Sync;
 
 namespace Enigma.GitClient.Core.Branches;
 
@@ -51,6 +52,40 @@ public interface IBranchService
         string oldName,
         string newName,
         bool force = false,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Renames a branch here and on the remote it is published on, on both sides or on neither.
+    /// </summary>
+    /// <param name="repository">The repository to write to.</param>
+    /// <param name="oldName">The branch's current name, here and on its remote.</param>
+    /// <param name="newName">The name it should have on both.</param>
+    /// <param name="cancellationToken">Cancels the round trip to the remote.</param>
+    /// <returns>
+    /// A task that completes once both sides have the new name and the branch follows it there.
+    /// </returns>
+    /// <exception cref="GitOperationRefusedException">
+    /// The new name is not one git allows, a branch already has it — here, or on the remote as it was
+    /// last fetched — or the branch is not published under its own name
+    /// (<see cref="RemoteCounterpart"/>). Nothing was written.
+    /// </exception>
+    /// <exception cref="SyncException">
+    /// The remote already has the new name, refused the rename, or could not be reached. The branch
+    /// has its old name.
+    /// </exception>
+    /// <remarks>
+    /// The remote is asked first whether it has a branch of the new name; one it has is in the way
+    /// whatever it points at. Then one atomic push: the new name is created on the commit the
+    /// remote's branch was last seen on, and the old name is deleted — each under a lease, so a
+    /// remote that has moved since refuses and nothing is overwritten. No commit is published and
+    /// none is dropped: the branch is as far ahead or behind afterwards as it was before. Nothing is
+    /// forced. It changes the remote for everyone who uses it, which is the caller's to say before
+    /// calling.
+    /// </remarks>
+    Task RenameWithRemoteAsync(
+        RepositoryHandle repository,
+        string oldName,
+        string newName,
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -285,6 +320,152 @@ public sealed class BranchService : IBranchService
 
         await RunAsync(repository, ["branch", force ? "-M" : "-m", oldName, newName], cancellationToken)
             .ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task RenameWithRemoteAsync(
+        RepositoryHandle repository,
+        string oldName,
+        string newName,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(repository);
+        ArgumentException.ThrowIfNullOrWhiteSpace(oldName);
+
+        Require(RefNameValidator.ValidateBranch(newName));
+
+        if (string.Equals(oldName, newName, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        RefCollection refs = await _refReader.GetRefsAsync(repository, cancellationToken).ConfigureAwait(false);
+
+        if (RemoteCounterpart.Of(refs, oldName) is not { } published)
+        {
+            throw new GitOperationRefusedException(
+                $"\"{oldName}\" is not published under its own name on a remote, so there is no remote branch to "
+                + "rename with it. Rename it here only.");
+        }
+
+        if (HasBranch(refs.LocalBranches, newName))
+        {
+            throw new GitOperationRefusedException($"A branch called \"{newName}\" already exists. Choose another name.");
+        }
+
+        if (HasBranch(refs.RemoteBranches, $"{published.Remote}/{newName}"))
+        {
+            throw new GitOperationRefusedException(
+                $"\"{published.Remote}\" already has a branch called \"{newName}\". Choose another name.");
+        }
+
+        List<string> push = BuildRemoteRenameArguments(published.Remote, oldName, newName, published.TipSha);
+
+        GitCredentials credentials = await _credentials.ForRepositoryAsync(repository, cancellationToken)
+            .ConfigureAwait(false);
+
+        await RequireNameFreeOnRemoteAsync(repository, published.Remote, oldName, newName, credentials, cancellationToken)
+            .ConfigureAwait(false);
+
+        // Here first: a name git cannot create here fails before the remote is touched, and giving a
+        // name back is local and immediate. A remote renamed alone would have to be renamed again.
+        await RunAsync(repository, ["branch", "-m", oldName, newName], cancellationToken).ConfigureAwait(false);
+
+        GitResult result;
+
+        try
+        {
+            GitCommand command = _commandFactory.Create(repository.WorkTreePath, push).WithCredentials(credentials);
+
+            result = await _runner.RunAsync(command, throwOnError: false, cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            // Cancelled, or git could not be run: the remote was not asked, or its answer never came.
+            await GiveNameBackAsync(repository, oldName, newName).ConfigureAwait(false);
+            throw;
+        }
+
+        if (!result.IsSuccess)
+        {
+            bool givenBack = await GiveNameBackAsync(repository, oldName, newName).ConfigureAwait(false);
+
+            throw new SyncException(RemoteRenameRefusal.Read(
+                published.Remote,
+                oldName,
+                newName,
+                result.StandardOutput,
+                result.StandardError,
+                usedHostToken: !credentials.IsEmpty,
+                nameGivenBack: givenBack));
+        }
+
+        // Both sides have the new name. git moved the branch's settings along with its name, so it
+        // still follows the old one, which is gone: point it at the new one. A plain setting rather
+        // than "branch --set-upstream-to", which wants a remote-tracking branch that a clone fetching
+        // only some branches does not have. Not cancellable: the rename has happened.
+        await RunAsync(
+                repository,
+                ["config", "--local", "--replace-all", $"branch.{newName}.merge", GitBranch.LocalPrefix + newName],
+                CancellationToken.None)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Builds the one push that renames a branch on a remote.
+    /// </summary>
+    /// <param name="remote">The remote's name.</param>
+    /// <param name="oldName">The name the branch has there.</param>
+    /// <param name="newName">The name it is to have.</param>
+    /// <param name="tip">
+    /// The full object name of the commit the remote's branch was on when it was last fetched.
+    /// </param>
+    /// <returns>The arguments.</returns>
+    /// <exception cref="ArgumentException">
+    /// The remote's name starts with a dash, or the commit is not a full object name.
+    /// </exception>
+    /// <remarks>
+    /// A remote has no rename: the new name is created and the old one deleted — in one
+    /// <c>--atomic</c> push, so that a remote which refuses one of the two, the delete of its default
+    /// branch for instance, keeps neither. The new name is created on <paramref name="tip"/>, the
+    /// remote's own commit, not on the local branch: the rename publishes nothing. The two leases are
+    /// conditions, not permissions — "only if the remote has no branch of the new name" and "only if
+    /// the old one is still on that commit" — so nothing is overwritten, and this is never a bare
+    /// <c>--force</c>. <c>--no-follow-tags</c> keeps that promise for tags too: with
+    /// <c>push.followTags</c> set, git would send along every annotated tag of that commit's history
+    /// the remote does not have. <c>--porcelain</c> makes the remote's answer readable
+    /// (<see cref="RemoteRenameRefusal"/>).
+    /// </remarks>
+    public static List<string> BuildRemoteRenameArguments(string remote, string oldName, string newName, string tip)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(remote);
+        ArgumentException.ThrowIfNullOrWhiteSpace(oldName);
+        ArgumentException.ThrowIfNullOrWhiteSpace(newName);
+        ArgumentNullException.ThrowIfNull(tip);
+
+        if (remote.StartsWith('-'))
+        {
+            throw new ArgumentException("A remote's name cannot start with a dash.", nameof(remote));
+        }
+
+        if (tip.Length is not (40 or 64) || tip.AsSpan().IndexOfAnyExcept("0123456789abcdefABCDEF") >= 0)
+        {
+            throw new ArgumentException("A branch is renamed on a commit named in full.", nameof(tip));
+        }
+
+        return
+        [
+            "push",
+            "--porcelain",
+            "--atomic",
+            "--no-follow-tags",
+            SyncService.RecurseSubmodulesCheck,
+            $"--force-with-lease={GitBranch.LocalPrefix}{newName}:",
+            $"--force-with-lease={GitBranch.LocalPrefix}{oldName}:{tip}",
+            remote,
+            $"{tip}:{GitBranch.LocalPrefix}{newName}",
+            $":{GitBranch.LocalPrefix}{oldName}",
+        ];
     }
 
     /// <inheritdoc />
@@ -535,6 +716,89 @@ public sealed class BranchService : IBranchService
         {
             throw new GitOperationRefusedException(validation.Message);
         }
+    }
+
+    private static bool HasBranch(IReadOnlyList<GitBranch> branches, string shortName)
+    {
+        foreach (GitBranch branch in branches)
+        {
+            if (string.Equals(branch.ShortName, shortName, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Asks the remote itself whether it has a branch of the new name, and refuses the rename when
+    /// it does — or when it cannot be asked — before anything is renamed.
+    /// </summary>
+    /// <remarks>
+    /// The push's lease refuses a branch of that name on another commit. One on the very same commit
+    /// it does not: git finds the reference up to date before it looks at any lease, deletes the old
+    /// name, and two branches of the remote have quietly become one. A name the remote has is in the
+    /// way whatever it points at, and only the remote knows what was pushed since the last fetch.
+    /// </remarks>
+    private async Task RequireNameFreeOnRemoteAsync(
+        RepositoryHandle repository,
+        string remote,
+        string oldName,
+        string newName,
+        GitCredentials credentials,
+        CancellationToken cancellationToken)
+    {
+        string reference = GitBranch.LocalPrefix + newName;
+
+        // "--" first: the remote's name is never read as an option, whatever it is called.
+        GitCommand command = _commandFactory
+            .Create(repository.WorkTreePath, ["ls-remote", "--", remote, reference])
+            .WithCredentials(credentials);
+
+        GitResult asked = await _runner.RunAsync(command, throwOnError: false, cancellationToken).ConfigureAwait(false);
+
+        if (!asked.IsSuccess)
+        {
+            // No reference was judged: a transfer that failed, classified as any other.
+            throw new SyncException(RemoteRenameRefusal.Read(
+                remote,
+                oldName,
+                newName,
+                string.Empty,
+                asked.StandardError,
+                usedHostToken: !credentials.IsEmpty));
+        }
+
+        // One "<commit> TAB <reference>" line per match. The pattern matches the end of a name, so
+        // the reference is compared whole.
+        foreach (string raw in asked.StandardOutput.Split('\n'))
+        {
+            string line = raw.TrimEnd('\r');
+            int tab = line.IndexOf('\t');
+
+            if (tab >= 0 && string.Equals(line[(tab + 1)..], reference, StringComparison.Ordinal))
+            {
+                throw new SyncException(RemoteRenameRefusal.NewNameTaken(remote, newName, line));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gives a branch its old name back after its remote did not take the new one.
+    /// </summary>
+    /// <returns><see langword="true"/> when the branch has its old name again.</returns>
+    /// <remarks>
+    /// Never cancelled: whatever stopped the push, half a rename is not what is left behind.
+    /// </remarks>
+    private async Task<bool> GiveNameBackAsync(RepositoryHandle repository, string oldName, string newName)
+    {
+        GitCommand command = _commandFactory.Create(repository.WorkTreePath, ["branch", "-m", newName, oldName]);
+
+        GitResult result = await _runner.RunAsync(command, throwOnError: false, CancellationToken.None)
+            .ConfigureAwait(false);
+
+        return result.IsSuccess;
     }
 
     private async Task RunAsync(

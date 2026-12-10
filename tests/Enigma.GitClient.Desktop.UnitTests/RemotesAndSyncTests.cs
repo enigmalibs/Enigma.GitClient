@@ -820,6 +820,70 @@ public sealed class RemotesAndSyncTests
         });
     }
 
+    [Fact]
+    public void Shell_PushingARenamedBranchWhoseOldNameLeftTheRemote_MakesItFollowItsNewName()
+    {
+        _fixture.RunAsync(async () =>
+        {
+            using TestServices services = TestServices.Build(useRealRefReader: true);
+            World world = await BuildWorldAsync(services);
+
+            // BUG-2340: pushed, renamed here, then its old name deleted from the remote. git moved the
+            // old name's settings along with the branch, so it follows "origin/old", which is gone.
+            await GitAsync(world.Local.WorkTreePath, "checkout", "-b", "old");
+            await GitAsync(world.Local.WorkTreePath, "push", "--set-upstream", "origin", "old");
+            await GitAsync(world.Local.WorkTreePath, "branch", "-m", "old", "new");
+            await GitAsync(world.Local.WorkTreePath, "push", "origin", "--delete", "old");
+
+            MainWindowViewModel shell = services.Get<MainWindowViewModel>();
+            await services.Get<IRepositoryContext>().OpenAsync(world.Local);
+
+            await shell.PushCommand.ExecuteAsync(null);
+
+            Assert.Equal(
+                "origin/new",
+                await ReadGitAsync(world.Local.WorkTreePath, "rev-parse", "--abbrev-ref", "new@{upstream}"));
+            Assert.Equal(
+                await ReadGitAsync(world.Local.WorkTreePath, "rev-parse", "new"),
+                await ReadGitAsync(world.OriginPath, "rev-parse", "new"));
+
+            // One badge for the two, where "origin/new" used to be a badge of its own beside "new".
+            HistoryBranchViewModel renamed = await BranchInHistoryAsync(services, "new");
+            Assert.True(renamed.HasRemote);
+            Assert.Equal("origin/new", renamed.Badge.Upstream);
+        });
+    }
+
+    [Fact]
+    public void Shell_PushesTheCurrentBranchToTheRemoteItFollows()
+    {
+        _fixture.RunAsync(async () =>
+        {
+            using TestServices services = TestServices.Build(useRealRefReader: true);
+            World world = await BuildWorldAsync(services);
+
+            // main follows a second remote: that is where the command bar's Push sends it, as the
+            // badge's Push does.
+            string upstreamPath = Path.Combine(Path.GetDirectoryName(world.OriginPath)!, "upstream.git");
+            Directory.CreateDirectory(upstreamPath);
+            await GitAsync(world.Local.WorkTreePath, "init", "--bare", upstreamPath);
+            await GitAsync(world.Local.WorkTreePath, "remote", "add", "upstream", upstreamPath);
+            await GitAsync(world.Local.WorkTreePath, "push", "--set-upstream", "upstream", "main");
+
+            Write(world.Local.WorkTreePath, "src/ours.txt", "from here\n");
+            await GitAsync(world.Local.WorkTreePath, "add", "--all");
+            await GitAsync(world.Local.WorkTreePath, "commit", "-m", "Work done here");
+
+            MainWindowViewModel shell = services.Get<MainWindowViewModel>();
+            await services.Get<IRepositoryContext>().OpenAsync(world.Local);
+
+            await shell.PushCommand.ExecuteAsync(null);
+
+            Assert.Equal("Work done here", await ReadGitAsync(upstreamPath, "log", "-1", "--format=%s", "main"));
+            Assert.Equal("Add the readme", await ReadGitAsync(world.OriginPath, "log", "-1", "--format=%s", "main"));
+        });
+    }
+
     // ---------------------------------------------------------------- a push the remote refuses
 
     [Theory]

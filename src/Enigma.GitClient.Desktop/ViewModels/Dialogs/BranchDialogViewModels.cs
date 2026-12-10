@@ -129,18 +129,35 @@ public sealed class CreateBranchDialogViewModel : ViewModelBase
 }
 
 /// <summary>
-/// The single field of the "rename a branch" dialog.
+/// The fields of the "rename a branch" dialog: the new name, and — for a branch that is published
+/// under its own name — whether the remote's branch is renamed with it.
 /// </summary>
+/// <remarks>
+/// A branch renamed here alone goes on following its old name on the remote, which is then drawn
+/// beside it as a branch of its own. So the remote is offered, and ticked: it is what a rename is
+/// expected to do. It is still a box, in sight, because it changes the remote for everyone.
+/// </remarks>
 public sealed class RenameBranchDialogViewModel : ViewModelBase
 {
     private readonly HashSet<string> _existingNames;
+
+    private readonly HashSet<string> _remoteNames;
 
     /// <summary>
     /// Initialises a new instance.
     /// </summary>
     /// <param name="currentName">The branch being renamed.</param>
     /// <param name="existingNames">The branch names already taken.</param>
-    public RenameBranchDialogViewModel(string currentName, IReadOnlyCollection<string> existingNames)
+    /// <param name="remote">
+    /// The remote the branch is published on under its own name, or <see langword="null"/> when it
+    /// is not: the dialog then asks for the name alone, as it always has.
+    /// </param>
+    /// <param name="remoteNames">The branch names that remote is known to have.</param>
+    public RenameBranchDialogViewModel(
+        string currentName,
+        IReadOnlyCollection<string> existingNames,
+        string? remote = null,
+        IReadOnlyCollection<string>? remoteNames = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(currentName);
         ArgumentNullException.ThrowIfNull(existingNames);
@@ -148,6 +165,10 @@ public sealed class RenameBranchDialogViewModel : ViewModelBase
         CurrentName = currentName;
         Name = currentName;
         _existingNames = new HashSet<string>(existingNames, StringComparer.Ordinal);
+
+        Remote = string.IsNullOrWhiteSpace(remote) ? null : remote;
+        _remoteNames = new HashSet<string>(remoteNames ?? [], StringComparer.Ordinal);
+        RenameOnRemote = CanRenameOnRemote;
     }
 
     /// <summary>Gets the branch's current name.</summary>
@@ -163,13 +184,49 @@ public sealed class RenameBranchDialogViewModel : ViewModelBase
         {
             if (SetProperty(ref field, value))
             {
-                OnPropertyChanged(nameof(ValidationMessage));
-                OnPropertyChanged(nameof(HasValidationMessage));
-                OnPropertyChanged(nameof(IsValid));
-                ValidationChanged?.Invoke(this, EventArgs.Empty);
+                RaiseValidationChanged();
             }
         }
     }
+
+    /// <summary>
+    /// Gets the remote the branch is published on under its own name, or <see langword="null"/>.
+    /// </summary>
+    public string? Remote { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether the branch can be renamed on a remote too, which is what the
+    /// box is shown for.
+    /// </summary>
+    public bool CanRenameOnRemote => Remote is not null;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the remote's branch is renamed with the local one.
+    /// Ticked when it is offered; never ticked when it is not.
+    /// </summary>
+    public bool RenameOnRemote
+    {
+        get;
+        set
+        {
+            if (SetProperty(ref field, value && CanRenameOnRemote))
+            {
+                // A name the remote already has is refused only while the remote is renamed too.
+                RaiseValidationChanged();
+            }
+        }
+    }
+
+    /// <summary>Gets what the box says: <c>Rename it on "origin" too</c>.</summary>
+    public string RemoteLabel => $"Rename it on \"{Remote}\" too";
+
+    /// <summary>
+    /// Gets what the box does to the remote, and what leaving it unticked means.
+    /// </summary>
+    public string RemoteNote
+        => "Renaming a branch on a remote changes the remote for everyone who uses it, and the host may close "
+            + "a pull request opened from the old name. "
+            + $"Unticked, the branch is renamed here only and goes on following \"{Remote}/{CurrentName}\".";
 
     /// <summary>
     /// Gets the reason the dialog cannot be confirmed, empty when it can.
@@ -190,8 +247,13 @@ public sealed class RenameBranchDialogViewModel : ViewModelBase
                 return "That is the name it already has.";
             }
 
-            return _existingNames.Contains(Name)
-                ? $"A branch called \"{Name}\" already exists."
+            if (_existingNames.Contains(Name))
+            {
+                return $"A branch called \"{Name}\" already exists.";
+            }
+
+            return RenameOnRemote && _remoteNames.Contains(Name)
+                ? $"\"{Remote}\" already has a branch called \"{Name}\"."
                 : string.Empty;
         }
     }
@@ -206,6 +268,14 @@ public sealed class RenameBranchDialogViewModel : ViewModelBase
     /// Raised whenever the answer to <see cref="IsValid"/> may have changed.
     /// </summary>
     public event EventHandler? ValidationChanged;
+
+    private void RaiseValidationChanged()
+    {
+        OnPropertyChanged(nameof(ValidationMessage));
+        OnPropertyChanged(nameof(HasValidationMessage));
+        OnPropertyChanged(nameof(IsValid));
+        ValidationChanged?.Invoke(this, EventArgs.Empty);
+    }
 }
 
 /// <summary>

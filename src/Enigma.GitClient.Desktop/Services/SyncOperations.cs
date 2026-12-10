@@ -40,8 +40,9 @@ public interface ISyncOperations
     Task<bool> PullAsync();
 
     /// <summary>
-    /// Pushes the current branch, setting its upstream when it has none — and, when the remote
-    /// refuses it because the branch no longer matches what the remote has, offers to force it.
+    /// Pushes the current branch to the remote it follows, setting its upstream when it has none the
+    /// remote still has — and, when the remote refuses it because the branch no longer matches what
+    /// the remote has, offers to force it.
     /// </summary>
     /// <param name="setUpstream">Whether to record the upstream this pushes to.</param>
     /// <returns><see langword="true"/> when the push, forced or not, finished.</returns>
@@ -56,8 +57,9 @@ public interface ISyncOperations
     Task<bool> PullBranchAsync(string branch);
 
     /// <summary>
-    /// Pushes a local branch, current or not, setting its upstream when it has none — and offers to
-    /// force it as <see cref="PushAsync"/> does.
+    /// Pushes a local branch, current or not, exactly as <see cref="PushAsync"/> pushes the current
+    /// one: to the remote it follows, setting its upstream when it has none the remote still has, and
+    /// offering to force it.
     /// </summary>
     /// <param name="branch">The local branch's name.</param>
     /// <returns><see langword="true"/> when the push, forced or not, finished.</returns>
@@ -194,13 +196,7 @@ public sealed class SyncOperations : ISyncOperations
     /// <inheritdoc />
     public async Task<bool> PushAsync(bool setUpstream = false)
     {
-        PushRequest request = new()
-        {
-            Remote = _context.Refs.CurrentBranch?.RemoteName ?? GitRemote.DefaultName,
-            Branch = _context.Head?.BranchName,
-            SetUpstream = setUpstream || _context.Refs.CurrentBranch?.UpstreamShortName is null,
-            PushTags = true,
-        };
+        PushRequest request = PushRequest.ForBranch(_context.Head?.BranchName, _context.Refs.CurrentBranch, setUpstream);
 
         if (!await MayPushAsync(request.Remote).ConfigureAwait(true))
         {
@@ -262,15 +258,7 @@ public sealed class SyncOperations : ISyncOperations
             return false;
         }
 
-        string? upstream = local.Tracking.IsUpstreamGone ? null : local.UpstreamShortName;
-
-        PushRequest request = new()
-        {
-            Remote = upstream is { Length: > 0 } ? SplitUpstream(upstream).Remote : GitRemote.DefaultName,
-            Branch = branch,
-            SetUpstream = upstream is null,
-            PushTags = true,
-        };
+        PushRequest request = PushRequest.ForBranch(branch, local);
 
         if (!await MayPushAsync(request.Remote).ConfigureAwait(true))
         {
@@ -415,7 +403,7 @@ public sealed class SyncOperations : ISyncOperations
     /// <param name="Repository">The submodule, opened.</param>
     /// <param name="Branch">The branch it has checked out.</param>
     /// <param name="Remote">The remote it pushes to.</param>
-    /// <param name="SetUpstream">Whether the branch has no upstream yet, which the push sets.</param>
+    /// <param name="SetUpstream">Whether the branch has no upstream its remote still has, which the push sets.</param>
     public sealed record SubmodulePush(string Path, RepositoryHandle Repository, string Branch, string Remote, bool SetUpstream);
 
     /// <summary>
@@ -474,12 +462,9 @@ public sealed class SyncOperations : ISyncOperations
 
             if (state.Head is { IsDetached: false, IsUnborn: false, BranchName: { Length: > 0 } branch })
             {
-                string? upstream = state.Refs.CurrentBranch?.UpstreamShortName;
-                string remote = upstream is { Length: > 0 } && upstream.IndexOf('/') is > 0 and int slash
-                    ? upstream[..slash]
-                    : GitRemote.DefaultName;
+                PushRequest own = PushRequest.ForBranch(branch, state.Refs.CurrentBranch);
 
-                pushes.Add(new SubmodulePush(path, submodule, branch, remote, upstream is null));
+                pushes.Add(new SubmodulePush(path, submodule, branch, own.Remote, own.SetUpstream));
             }
             else
             {
